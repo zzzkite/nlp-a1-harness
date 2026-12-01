@@ -1,7 +1,7 @@
 # Step 5 · 约束式几何实验（constraint-geometry-lab）
 
 > 从 Step 4 feedback lab 的失败里长出来的实验：Step 4 证明 feedback 话术修得了"能不能跑"、修不了"画得像不像"；根因是模型缺 3D 空间推理。本实验把干预点从"事后反馈"转移到"生成时的约束"，用控制变量法检验哪种改动真正提升几何正确性。
-> 完整讲述在 `../Speaker.md` 的 Step 5；成因分析在 `../step4/lab/GEOMETRY_ANALYSIS.md`；最终结论在 `CONCLUSION.md`。本实验不改 step3/step4 已交付数据。
+> 完整讲述在 `../RESULT.md` 的 Step 5（英文在前、中文在后）；成因分析在 `../step4/lab/GEOMETRY_ANALYSIS.md`；最终结论在 `CONCLUSION.md`。本实验不改 step3/step4 已交付数据。
 
 ## 实验设计（冻结协议见 out/protocol.json）
 

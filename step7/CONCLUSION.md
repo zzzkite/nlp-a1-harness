@@ -56,6 +56,6 @@
 
 1. 初始化 git 仓库 + 顶层 README（环境、模型版本、复现命令、step1–7 索引）——A1 明确要求可复现代码。
 2. 写 6 页报告：以 Step 3 为主结果（matched budget 下 repair 只救回 1 个失败样本；门禁 17/18 全绿但盲评仅 3/18），把 Step 4–7 讲成"一步步排除反馈/约束方案"的失败分析——这正是课程说的 "one clean success and one well-explained failure is a good project"。
-3. 做 poster（question / baseline / main result / one limitation），口播稿已在 `Speaker.md`。
+3. 做 poster（question / baseline / main result / one limitation）；讲述要点已合并进 `../RESULT.md`（英文在前、中文在后，含七步实验思路与反思），可直接作为答辩素材。
 
 如果一定要追加实验，最有价值的不是再搜 harness，而是**确认性重评**：给 Step 7 的 30 张图换一个评分者或扩大到 20+ 样本，先解决"评分噪声与效应同量级"的问题——否则任何新 arm 的结论都不可信。

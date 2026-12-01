@@ -28,8 +28,7 @@ This repository contains a fully reproducible pipeline that turns a single sente
 | `step5/` | Constraint-geometry experiment: 3 arms, source-level geometry assertions |
 | `step6/` | Best-harness search: 12 arms, expert-knowledge injection (K1–K5), full + leave-one-out |
 | `step7/` | Minimal visual-contract experiment: E0 / V / K3, 3 arms |
-| `PROJECT_SUMMARY.md` | Full seven-step narrative and global conclusions |
-| `Speaker.md` | Presentation / poster speaking script (Chinese) |
+| `RESULT.md` | Bilingual (EN then ZH) full research results: question, method, seven-step arc with rationale, cross-cutting lessons, results table, nine conclusions |
 
 Each experiment directory contains its own `README.md`, `CONCLUSION.md` (where applicable), scripts, `prompts/`, `trials/` (full traces: HTML, responses, feedback, harness reports, screenshots), and `out/` (results tables, blind packs, deblinded results, frozen `protocol.json`).
 
@@ -104,7 +103,7 @@ The same pattern applies to `step3/`, `step5/`, and `step6/`.
 | 6 | Is a full expert-knowledge contract best? | **No** — full injection H2 1.25, worse than no-injection 1.50; H2 declines monotonically with module count. Best single module K3 (H2 2.13, 3/8) but p=0.46. |
 | 7 | Does a minimal visual contract reach the top scores? | V produces the only 4/5 sample but misses the frozen criterion (Δsuccess = −1, ΔH2 = +0.40); raters disagree with themselves, automatic proxies saturate. |
 
-**Overall conclusion**: automated gates measure *runnability*, not *visual quality*; the bottleneck is not in the harness's constraint layer. Details in `PROJECT_SUMMARY.md` and each step's `CONCLUSION.md`.
+**Overall conclusion**: automated gates measure *runnability*, not *visual quality*; the bottleneck is not in the harness's constraint layer. Details in `RESULT.md` and each step's `CONCLUSION.md`.
 
 ## 7. Scope and limitations
 
@@ -146,8 +145,7 @@ The same pattern applies to `step3/`, `step5/`, and `step6/`.
 | `step5/` | 约束式几何实验：三臂，源码级几何断言 |
 | `step6/` | 最佳 harness 搜索：12 臂，专家知识注入（K1–K5），全量 + 留一 |
 | `step7/` | 极简视觉契约实验：E0 / V / K3 三臂 |
-| `PROJECT_SUMMARY.md` | 七步完整叙述与全局结论 |
-| `Speaker.md` | 海报 / 答辩口播稿 |
+| `RESULT.md` | 双语研究成果（英文在前、中文在后）：研究问题、方法、七步脉络（含实验思路与反思）、结果一览、九条结论 |
 
 每个实验目录都有自己的 `README.md`、适用时的 `CONCLUSION.md`、脚本、`prompts/`、`trials/`（完整 trace：HTML、response、feedback、harness 报告、截图）和 `out/`（结果表、盲评包、解盲结果、冻结的 `protocol.json`）。
 
@@ -222,7 +220,7 @@ node merge_blind.mjs         # 解盲、置换检验、裁定赢家
 | 6 | 全量专家知识契约最好吗？ | **不是** — 全量注入 H2 1.25，低于无注入 1.50；H2 随模块数单调递减。最好单模块 K3（H2 2.13、3/8），但 p=0.46。 |
 | 7 | 极简视觉契约能到最高分吗？ | V 产出全场唯一 4/5 样本，但未达冻结判据（Δsuccess = −1、ΔH2 = +0.40）；评分者自身不一致，自动代理饱和。 |
 
-**总体结论**：自动门禁测的是*能不能跑*，不是*画面好不好*；瓶颈不在 harness 的约束层。详见 `PROJECT_SUMMARY.md` 和各步的 `CONCLUSION.md`。
+**总体结论**：自动门禁测的是*能不能跑*，不是*画面好不好*；瓶颈不在 harness 的约束层。详见 `RESULT.md` 和各步的 `CONCLUSION.md`。
 
 ## 7. 范围与局限
 
