@@ -1,0 +1,219 @@
+\documentclass{article}%ForLaTeX2e
+\usepackage{iclr2024_conference,times}
+
+%Optional math commands from https://github.com/goodfeli/dlbook_notation.
+\input{math_commands.tex}
+
+\usepackage{hyperref}
+\usepackage{url}
+\usepackage{booktabs}
+\usepackage{multirow}
+\usepackage{graphicx}
+\usepackage{xcolor}
+\usepackage{float}
+\usepackage{xspace}
+\usepackage[most]{tcolorbox}
+\usepackage{listings}
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.18}
+
+% define AIbox
+\tcbset{
+  aibox/.style={
+    width=474.18663pt,
+    top=10pt,
+    colback=white,
+    colframe=black,
+    colbacktitle=black,
+    enhanced,
+    center,
+    attach boxed title to top left={yshift=-0.1in,xshift=0.15in},
+    boxed title style={boxrule=0pt,colframe=white,},
+  }
+}
+\newtcolorbox{AIbox}[2][]{aibox,title=#2,#1}
+
+\lstset{
+    breaklines,
+    columns=fixed,
+    numbers=left,
+    frame=none,
+    backgroundcolor=\color[RGB]{245,245,244},
+    keywordstyle=\color[RGB]{40,40,255},
+    numberstyle=\footnotesize\color{darkgray},
+    commentstyle=\it\color[RGB]{0,96,96},
+    stringstyle=\rmfamily\slshape\color[RGB]{128,0,0},
+    showstringspaces=false,
+    language=python,
+}
+
+\definecolor{darkred}{RGB}{139,0,0}
+
+\title{The Harness Is the Contribution: A Reproducible Evaluation Loop for Browser-Based 3D Generation\\
+\large Track A1, CUHKSZ NLP Final Project}
+
+\author{Zhang Zhikui \quad 225040235\\
+Fall 2026 (AY 2026--27, Term 1)}
+
+\newcommand{\fix}{\marginpar{FIX}}
+\newcommand{\new}{\marginpar{NEW}}
+
+\iclrfinalcopy
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+We adapt the ``pelican riding a bicycle'' drawing benchmark to a browser 3D coding task: a model returns one runnable three.js HTML file, and we evaluate it with a hand-built harness in an isolated headless browser. The research contribution is the harness and evaluation protocol; the pelican is only the test case. Under a matched budget of three model calls per condition, we compare one-shot generation with a repair loop across three LLMs and two held-out prompt variants. Automated gates pass in 17/18 cells, but blind human scoring finds only 3/18 successes, establishing that runnability is not visual quality. We then run four further studies that move the intervention from feedback wording to generation-time constraints: a feedback lab (48 cells), geometry assertions (24 cells), a 12-arm expert-knowledge search (96 cells), and a minimal visual contract (30 cells). Across all four, no intervention stably raises visual coordination: the full expert contract scores below its own baseline, and the best single arms reach only $\approx$2.1/5 with large variance. Automatic proxies saturate and never predict human scores. We conclude that the bottleneck is not the harness's constraint layer; a reproducible measurement chain plus honest negative results is the deliverable.
+\end{abstract}
+
+%======================================================================
+\section{Motivation}
+%======================================================================
+
+\paragraph{Task and research question.}
+The course prompt asks for ``a polished, interactive three.js scene of a pelican riding a bicycle'', built from procedural geometry, with pedaling that follows the pedals and wheels that rotate consistently; the model must return \emph{one runnable HTML file}. We freeze this prompt verbatim (SHA-256 $5716dd82\ldots$) and never edit it. The question is not which model wins, but: \emph{at a matched call budget, does a loop that receives executable feedback beat one-shot generation, and what does each extra success cost?} A model here is one API call; the research lives in isolation, replay, and scoring.
+
+\paragraph{Why a harness, not a screenshot.}
+A generated HTML file is executable code, not a picture. Judging it by reading the source or by one screenshot conflates three different properties: whether it launches, whether it renders a recognizable scene, and whether the motion is coordinated. Our harness separates them. The same harness judged a failing artifact (a duplicated \texttt{pedalMat} declaration causing a page error) and a clean one, and later caught a sample with four identical frames that passed all launch gates. These are precisely the cases a screenshot-only review misses.
+
+\paragraph{Contributions.}
+(1) A reproducible, model-agnostic harness with WebGL instrumentation, four phase screenshots plus a camera replay, automated gates, and a blind human rubric. (2) A matched-budget comparison with a cross-model results table and held-out animal/vehicle variants. (3) A chain of four follow-up experiments that localizes the bottleneck: feedback wording, geometry constraints, expert knowledge, and a minimal visual contract all fail to stably improve the visual score, while automatic proxies repeatedly saturate.
+
+%======================================================================
+\section{Related Work}
+%======================================================================
+
+\paragraph{Code-generation benchmarks.}
+Execution-based evaluation of model-written code judges a program by running tests rather than by textual similarity~\citep{chen2021evaluating}. Our harness applies the same principle to browser code: the artifact must launch, render, and respond in a real runtime. The pelican bicycle benchmark~\citep{willison2025} is a low-stakes, visually checkable task; we move it from SVG to three.js and add motion and interaction.
+
+\paragraph{Repair and reflection loops.}
+Self-refine and Reflexion improve outputs by feeding execution or critique back to the model~\citep{madaan2023self,shinn2023reflexion}. Track A makes this concrete: the repair loop receives browser errors and rendered evidence. We operationalize rendered evidence as structured text diagnostics rather than images, because image input is rejected by GLM and ignored by Qwen in our probes; a fixed screenshot modality would have excluded two of three models from the repair condition.
+
+\paragraph{Human evaluation and proxies.}
+LLM-as-a-judge is cheap but inherits the judge's biases~\citep{zheng2023judging}; for visual and motion criteria we use a blinded human rubric with a single primary metric. Automatic metrics that do not correlate with human judgment are a known failure mode~\citep{reiter2018structured}; our pixel heuristics ($|r|<0.26$) and geometry assertions show the same pattern in a 3D setting.
+
+%======================================================================
+\section{Method}
+%======================================================================
+
+\begin{AIbox}{Evaluation protocol (frozen before scoring)}
+\small
+\texttt{1. FREEZE prompt + rubric. 2. Each cell gets 3 model calls:}\\
+\texttt{one-shot = 3 samples (T=0.8), best gates; repair = 1 generate + 2}\\
+\texttt{text-diagnostic repairs. 3. Isolated browser run, gates + diagnostics.}\\
+\texttt{4. Blind pack: hide model/condition, show task category. 5. success =}\\
+\texttt{all gates pass AND H1$\geq$3 AND H2$\geq$3.}
+\end{AIbox}
+
+\paragraph{Harness architecture.}
+\texttt{runner.mjs} drives Playwright headless Chromium in a fresh browser context per artifact. It injects an \texttt{addInitScript} wrapper around WebGL \texttt{drawElements}/\texttt{drawArrays}, so no model-side hook is required: instrumentation reports draw calls, triangles, rAF frames, the number of distinct frames among four fixed pedal phases, adjacent-frame pixel diffs, and camera drag diffs. Gates G1--G5 check launch, console/page errors, real rendering, controls, and source compliance (no SVG, 2D canvas, external models, or prerendered animation). We capture four phase frames plus one camera replay image: five screenshots per artifact, matching the rubric.
+
+\paragraph{Frozen ruler.}
+H1 is visual identifiability; H2 is pedal--leg--wheel coordination, the single primary metric; H3 (interaction) is N/A on static screenshots because G4 already checks the control response. The success formula is fixed: all five gates pass and H1, H2 $\geq$3. Exceptions are declared in advance: a zero-screenshot failure is recorded as a failure, not scored 1. We hide model/condition/sample in the blind pack but \emph{show the task category}: a skateboard has no pedals and a unicycle has one wheel, so hiding the category makes H2 undefined. The first scoring round, which hid the category, was discarded and re-run in full.
+
+\paragraph{Matched budget and variants.}
+Three calls per cell are fixed: temperature 0.8 for independent sampling (temperature 0 makes best-of-3 meaningless) and temperature 0 for repairs. Variants are flamingo--unicycle (animal) and pelican--skateboard (vehicle). Since all three LLMs are frozen zero-shot APIs, these variants test our \emph{method}, not model memorization. Runtime and cost are reported separately and excluded from the budget.
+
+%======================================================================
+\section{Evaluation Setup}
+%======================================================================
+
+\paragraph{Models and protocol.}
+We use DeepSeek \texttt{deepseek-chat} (beta endpoint with chat-prefix continuation for truncated output), Zhipu \texttt{glm-4.7-flash}, and Alibaba \texttt{qwen3-coder-flash}. Keys are stored in gitignored \texttt{.env*} files; \texttt{.env.example} documents the format. Step 3 is the required 3 prompt $\times$ 3 model $\times$ 2 condition matrix (18 cells, 54 calls, 587 trace files, $\approx$\textyen\,2.2 and 61 minutes). Steps 4--7 fix the main prompt and DeepSeek to isolate the intervention, with 3 calls per cell and 8--10 fresh repeats per arm. All artifacts are generated zero-shot and executed in isolated browser contexts; every response, HTML version, feedback prompt, harness report, screenshot, and cost record is stored.
+
+%======================================================================
+\section{Implementation Details}
+%======================================================================
+
+\paragraph{Instrumentation without model cooperation.}
+The earliest harness in the minimal demo required the generated HTML to export a \texttt{window.\_\_A1\_\_} hook --- a hook the models do not reliably produce. We replace this with a page-level interceptor: before any page script runs, \texttt{addInitScript} wraps \texttt{HTMLCanvasElement.getContext} and the WebGL \texttt{drawElements}/\texttt{drawArrays} family, incrementing counters on every real draw call. This makes the harness model-agnostic: GLM and Qwen artifacts, which export no hooks, are measured correctly (\texttt{drawCalls=4200}, \texttt{triangles=295500}, four distinct frames in the Qwen smoke trial). The same wrapper feeds the text diagnostics used by the repair loop, so the feedback is derived from the same measurement the gates use rather than from hand-written heuristics.
+
+\paragraph{Truncation and output control.}
+DeepSeek's main endpoint caps \texttt{max\_tokens} at 4096, so a long three.js artifact is truncated with \texttt{finish\_reason=length}. We move to the beta endpoint and append a chat-prefix continuation until the HTML closes, bounded by a fixed cap (raised from 3 to 6 after an early repair arm produced a 107\,KB unclosed file). Continuations are recorded per trial. This is an engineering precondition, not a research result: all conditions use the same continuation policy, so the comparison remains fair.
+
+\paragraph{Case study: a failure that gates catch and a failure they miss.}
+Two examples explain why both measurement layers are needed. In the Step 1 re-run, a DeepSeek artifact declared \texttt{pedalMat} twice; Chromium raised \texttt{Identifier 'pedalMat' has already been declared}, and the harness correctly recorded G1/G3 failures while G5 (source compliance) still passed. This is an ``honest failure'' --- the code is syntactically compliant but cannot launch. By contrast, a Step 3 artifact passed G1--G5 with \texttt{distinctFrames=1}: the four phase screenshots were identical, so the scene was static, but G4 only checks whether pixels change after a simulated camera drag, not whether the bicycle moves. Human scoring exposed what the gates could not. The harness is deliberately not a quality oracle; it is an evidence collector that makes such disagreements visible and stored.
+
+%======================================================================
+\section{Results}
+%======================================================================
+
+\paragraph{Step 3: gates vs.\ blind scores.}
+At the automated layer one-shot passes 8/9 and repair 9/9; the single failure (\texttt{animal\_deepseek\_oneshot}, zero screenshots) is rescued by repair. At the blind layer the result reverses: success is 3/18, mean H1/H2 is 1.82/5. DeepSeek succeeds in 3/6 cells (H2 3.40) while GLM and Qwen succeed in none (H2 1.17); one-shot scores 2/9 (H2 1.88) versus repair 1/9 (H2 1.78). Repair fixes ``can it run'', not ``does it look right''. Crucially, the one rescue came from the held-out animal variant, not the development prompt, so the evidence is not circular.
+
+\begin{table}[H]
+\centering\footnotesize
+\begin{tabular}{lccc}
+\toprule
+Question & Automated layer & Blind layer & Interpretation \\
+\midrule
+S3 one-shot vs.\ repair & 8/9 vs.\ 9/9 gates & 2/9 vs.\ 1/9 success & repair helps launch only \\
+S4 feedback content & pixel proxies fail & success 1/47; recovery 37.5\% vs.\ 12.5\% & rescue $\neq$ quality \\
+S5 geometry constraints & geo 0.88$\to$3.38/4 & H2 1.25$\to$2.13; success 0/8$\to$2/8 & non-significant ($p{>}0.11$) \\
+S6 12-arm knowledge search & G10$\approx$1, geo 3.38--4.00 & full H2 1.25 $<$ baseline 1.50 & full contract falsified \\
+S7 minimal visual contract & proxies saturate & V H2 2.10 but 1/10 success & perfect frame $\neq$ stable recipe \\
+\bottomrule
+\end{tabular}
+\caption{Summary of the five experimental questions. Each row is a separate matched-budget study; all visual judgments are from blinded human scoring.}
+\label{tab:summary}
+\end{table}
+
+\paragraph{Step 4: feedback content.}
+Fixing prompt, model, and budget, we vary only the feedback strategy across six arms of increasing information (\texttt{oneshot}, \texttt{error}, \texttt{diag}, \texttt{visual\_card}, \texttt{manifest}, \texttt{hybrid}); 48 cells / 144 calls. Overall H1 1.83 / H2 1.72, success 1/47. The best arm \texttt{manifest} reaches 2.25/2.00 and 1/8; the information-heavier \texttt{visual\_card} and \texttt{hybrid} have the lowest H1. Structured feedback triples failure recovery (37.5\% vs.\ 12.5\%) but \texttt{visual\_card} combines high recovery with the lowest H1 --- ``rescued'' and ``drawn well'' are different outcomes. Five pixel heuristics correlate with human scores at $|r|<0.26$. Inspecting the 47 images reveals the real cause: cone-shaped beaks, hard-stacked penetrating parts, and wheel axes using x/y/z inconsistently (128/28/8 occurrences). The model lacks 3D spatial reasoning, not feedback information.
+
+\paragraph{Step 5: move the intervention to generation.}
+Three arms: A reuses Step 4 artifacts with no generation constraint; B injects a scaffold (named anchors, \texttt{TubeGeometry} neck, \texttt{LatheGeometry} beak, shared kinematic constants) into the generation round; C gives precise geometry-assertion instructions in the repair round. Four source-level assertions G6--G9 replace pixel heuristics. Geometry pass rate rises 0.88/4 $\to$ 3.25/4 (B) and 3.38/4 (C); G6 and G9 go 0/8 $\to$ 8/8; H1 1.88 $\to$ 2.25; H2 1.25 $\to$ 2.13/2.00; success 0/8 $\to$ 1/8 and 2/8. However permutation tests are not significant ($p=0.113$ / $0.395$) and geo--H2 correlation is only 0.39 (0.22 within B/C). One arm-C sample passes all four assertions yet scores 1/1 because the camera faces away. Geometry assertions are not a visual ruler.
+
+\paragraph{Step 6: search for the best harness.}
+We distill online three.js expertise into five contracts --- K1 skeleton, K2 coordinates/hierarchy, K3 geometry/topology, K4 kinematics, K5 camera/composition --- and run 12 arms (baseline E0, singles S1--S5, full F, leave-one-out F1--F5): 96 cells / 288 calls, 102 blind scores including six identical hidden anchors. The full contract is falsified: H2 falls monotonically with module count (1.50 $\to$ 1.93 $\to$ 1.68 $\to$ 1.25), and full injection (H2 1.25, success 0/8) is worse than no injection (H2 1.50). Leave-one-out contributions are almost all negative: modules compete for prompt budget. The frozen rule selects S3 (K3 only): H1 2.00 / H2 2.13 / success 3/8, but $p=0.4583$ and the largest H2 variance --- a direction, not a winner. Automatic proxies saturate (geo 3.38--4.00, G10 $\approx$1, geo--H2 $r=0.28$).
+
+\paragraph{Step 7: minimal visual contract.}
+From the two 4/5 samples we extract four plain features --- front-side 3/4 view with visible beak, large centered subject, a visible eye, feet on pedals --- and write them as one short text contract V. Three arms E0/V/K3, 10 fresh samples each. V misses the pre-frozen criterion ($\Delta$success $=-1$, $\Delta$H2 $=+0.40$ versus the best control; the bar is $\geq$2 more successes and $\geq$+0.5 H2), so no winner is declared: E0 1.70/1.70 and 2/10, V 1.50/2.10 and 1/10, K3 1.60/1.60 and 0/10; all permutation $p>0.52$. V produces the only perfect 4/5 sample but has the highest H2 SD (1.66) and 8/10 samples still score 1--2. Rater anchors agree 0/3 verbatim (H2 $r=0.50$), so the 0.4--0.5 effect is the size of scoring noise.
+
+\input{h2_trend.tex}
+
+%======================================================================
+\section{Failures and Limitations}
+%======================================================================
+
+\paragraph{Gates are not quality.}
+An artifact with \texttt{distinctFrames=1} (four identical frames) passes G1--G5 because G4 only checks camera motion; GLM samples pass all gates while the pelican resembles a grey egg. A separate sample passes all four geometry assertions yet scores 1/1 because the beak is invisible. Runnability and visual completeness are independent variables.
+
+\paragraph{Automatic proxies fail as targets.}
+Pixel heuristics never exceed $|r|=0.26$; geometry assertions drop to 0.22 within arms; G10 saturates near 1. Proxies are useful diagnostic evidence but cannot be optimized against, a failure we observe three times across different proxy families.
+
+\paragraph{Blind design is a validity constraint.}
+H2 depends on the task category, so hiding category produces a systematic mismatch, not a harder test. We discard one complete scoring round for this reason. Every later comparison is only valid within a single scoring batch: re-rating the same Step 4 artifacts in Step 5 lowered H2 by 0.75, a real batch drift.
+
+\paragraph{Statistical scope.}
+All steps use a single rater and 8--18 samples per arm; no cross-rater agreement is claimed. Step 7 anchors agree 0/3 verbatim, and permutation tests are near 0.5. Effects of 0.4--0.5 are therefore directional evidence. The 9-cell pilot is reported separately and never pooled into formal results; no score or gate threshold was edited after seeing outcomes.
+
+\paragraph{What we deliberately did not do.}
+A1's minimum --- one-shot vs.\ repair, matched budget, held-out animal/vehicle variants, automated plus blinded rubric, cross-model table --- was complete at Step 3. Steps 4--7 are additional research. We do not add Step 8: four negative results already answer the question, and another arm would not change the conclusion. The higher-value next step is a second rater or 20+ samples to fix measurement resolution.
+
+%======================================================================
+\section{Conclusion}
+%======================================================================
+
+A reproducible harness is the contribution: isolated execution, error capture, phase screenshots, camera replay, gates, and blind scoring form a chain that survives cross-model and held-out testing. The empirical finding is negative but informative. Model differences dwarf condition differences (DeepSeek H2 3.40 vs.\ GLM/Qwen 1.17); repair improves launch rate but not visual coordination; more feedback information, generation-time geometry constraints, full expert knowledge, and a minimal visual contract all fail to stably raise H2. We therefore report the harness and the evaluation protocol as the deliverable, with the pelican as one test case.
+
+\section*{Contribution Statement}
+The author designed the study, implemented the harness and all experiment runners, ran the generation and automated evaluation, built the blinded scoring packs, and wrote the report. A single rater produced all H1/H2 scores; no other person contributed to the experiments or the writing. Generative-AI tools were used as coding and writing assistants as declared below. The work is individual; no collaboration outside the course occurred.
+
+\section*{Generative-AI Use Statement}
+Generative-AI models served three roles. \emph{Subject of study:} DeepSeek \texttt{deepseek-chat}, GLM \texttt{glm-4.7-flash}, and Qwen \texttt{qwen3-coder-flash} generated all 3D HTML artifacts under the frozen prompt; their versions, endpoints, and call budgets are logged in the README and every trial trace. \emph{Coding assistant:} an LLM helped write and debug harness scripts and result-merging utilities; all generated code was executed locally against real model outputs and checked with executable tests (gates, assertions, and trial replay). \emph{Writing assistant:} an LLM assisted with drafting and translating documentation and this report; all numbers were cross-checked against the stored result tables, and the author reviewed every claim. No model was used as the sole judge of the primary visual metric: H1/H2 were scored by a blinded human rater.
+
+\section*{Acknowledgment}
+This is Track A1 of the CUHKSZ NLP Final Project (Fall 2026), see \url{https://nlp-course-cuhksz.github.io/final-project.html}. Code and artifacts: \url{https://github.com/zzzkite/nlp-a1-harness}.
+
+\begin{thebibliography}{9}
+\bibitem[Chen et al., 2021]{chen2021evaluating} M.~Chen et al. Evaluating large language models trained on code. \emph{arXiv:2107.03374}, 2021.
+\bibitem[Willison, 2025]{willison2025} S.~Willison. The pelican riding a bicycle benchmark. \url{https://simonwillison.net/2025/Jun/6/six-months-in-llms/}, 2025.
+\bibitem[Madaan et al., 2023]{madaan2023self} A.~Madaan et al. Self-refine: iterative refinement with self-feedback. \emph{NeurIPS}, 2023.
+\bibitem[Shinn et al., 2023]{shinn2023reflexion} N.~Shinn et al. Reflexion: language agents with verbal reinforcement learning. \emph{NeurIPS}, 2023.
+\bibitem[Zheng et al., 2023]{zheng2023judging} L.~Zheng et al. Judging LLM-as-a-judge with MT-bench and Chatbot Arena. \emph{NeurIPS}, 2023.
+\bibitem[Reiter, 2018]{reiter2018structured} E.~Reiter. A structured review of the validity of BLEU. \emph{Computational Linguistics}, 44(3):393--408, 2018.
+\end{thebibliography}
+
+\end{document}

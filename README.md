@@ -29,6 +29,7 @@ This repository contains a fully reproducible pipeline that turns a single sente
 | `step6/` | Best-harness search: 12 arms, expert-knowledge injection (K1–K5), full + leave-one-out |
 | `step7/` | Minimal visual-contract experiment: E0 / V / K3, 3 arms |
 | `RESULT.md` | Bilingual (EN then ZH) full research results: question, method, seven-step arc with rationale, cross-cutting lessons, results table, nine conclusions |
+| `report/` | **Final 6-page English paper** (ICLR-style LaTeX template): `main.tex` + `main.pdf`, including contribution statement and generative-AI use statement |
 
 Each experiment directory contains its own `README.md`, `CONCLUSION.md` (where applicable), scripts, `prompts/`, `trials/` (full traces: HTML, responses, feedback, harness reports, screenshots), and `out/` (results tables, blind packs, deblinded results, frozen `protocol.json`).
 
@@ -146,6 +147,7 @@ The same pattern applies to `step3/`, `step5/`, and `step6/`.
 | `step6/` | 最佳 harness 搜索：12 臂，专家知识注入（K1–K5），全量 + 留一 |
 | `step7/` | 极简视觉契约实验：E0 / V / K3 三臂 |
 | `RESULT.md` | 双语研究成果（英文在前、中文在后）：研究问题、方法、七步脉络（含实验思路与反思）、结果一览、九条结论 |
+| `report/` | **6 页全英文期末报告**（ICLR LaTeX 模板）：`main.tex` + `main.pdf`，含贡献声明与生成式 AI 使用声明 |
 
 每个实验目录都有自己的 `README.md`、适用时的 `CONCLUSION.md`、脚本、`prompts/`、`trials/`（完整 trace：HTML、response、feedback、harness 报告、截图）和 `out/`（结果表、盲评包、解盲结果、冻结的 `protocol.json`）。
 
