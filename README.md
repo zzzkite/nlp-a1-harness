@@ -1,6 +1,6 @@
 # A1 Final Project — Reproducible Evaluation Harness for Browser-Based 3D Generation
 
-> CUHKSZ NLP Final Project · Track A1 — *From one sentence to an interactive 3D world*
+> CUHKSZ NLP Final Project · Track A1 — *From one sentence to an interactive 3D world: a procedural pelican on a bicycle and a hand-built harness*
 >
 > **Research contribution: the harness and evaluation protocol. The pelican is only the test case.**
 
@@ -120,7 +120,7 @@ The same pattern applies to `step3/`, `step5/`, and `step6/`.
 
 # A1 期末项目 — 浏览器 3D 生成的可复现评测 Harness
 
-> 香港中文大学（深圳）NLP 期末项目 · Track A1 — *From one sentence to an interactive 3D world*
+> 香港中文大学（深圳）NLP 期末项目 · Track A1 — *从一句话到交互式 3D 世界：程序化生成的骑车鹈鹕与手工搭建的 harness*
 >
 > **研究贡献是 harness 与评测协议；鹈鹕只是测试用例。**
 

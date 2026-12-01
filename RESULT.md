@@ -1,6 +1,6 @@
 # Research Results — Track A1, CUHKSZ NLP Final Project
 
-> *From one sentence to an interactive 3D world*
+> *From one sentence to an interactive 3D world: a procedural pelican on a bicycle and a hand-built harness*
 >
 > A reproducible evaluation harness for browser-based 3D generation.
 > Companion document: `README.md` (environment, keys, reproduction commands). All raw artifacts live under `step1/`–`step7/`.
@@ -140,7 +140,7 @@ We turned those four features into one short **textual** visual contract V — n
 
 # 研究成果 — 香港中文大学（深圳）NLP 期末项目 Track A1
 
-> *From one sentence to an interactive 3D world*
+> *从一句话到交互式 3D 世界：程序化生成的骑车鹈鹕与手工搭建的 harness*
 >
 > 浏览器 3D 生成的可复现评测 harness。
 > 配套文档：`README.md`（环境、密钥、复现命令）。全部原始产物位于 `step1/`–`step7/`。
