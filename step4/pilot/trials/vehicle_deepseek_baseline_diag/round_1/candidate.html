@@ -1,0 +1,607 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Pelican on Skateboard - Three.js</title>
+    <style>
+        body { margin: 0; overflow: hidden; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+        #info {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            background: rgba(0,0,0,0.6);
+            color: white;
+            padding: 10px 20px;
+            border-radius: 30px;
+            pointer-events: none;
+            backdrop-filter: blur(5px);
+            font-size: 14px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.3);
+            border: 1px solid rgba(255,255,255,0.2);
+        }
+        #controls-note {
+            position: absolute;
+            bottom: 20px;
+            left: 20px;
+            background: rgba(0,0,0,0.4);
+            color: #ccc;
+            padding: 8px 16px;
+            border-radius: 20px;
+            font-size: 12px;
+            backdrop-filter: blur(4px);
+            pointer-events: none;
+        }
+    </style>
+</head>
+<body>
+    <div id="info">🚴 Pelican Cruiser</div>
+    <div id="controls-note">Drag to rotate • Scroll to zoom</div>
+
+    <!-- Import Three.js and OrbitControls from CDN -->
+    <script type="importmap">
+        {
+            "imports": {
+                "three": "./vendor/three.module.js",
+                "three/addons/": "./vendor/addons/"
+            }
+        }
+    </script>
+
+    <script type="module">
+        import * as THREE from 'three';
+        import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+        // --- Scene Setup ---
+        const scene = new THREE.Scene();
+        scene.background = new THREE.Color(0xaaccff); // Sky blue
+        scene.fog = new THREE.Fog(0xaaccff, 10, 30);
+
+        const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 1000);
+        camera.position.set(3, 3, 6);
+        camera.lookAt(0, 0.8, 0);
+
+        const renderer = new THREE.WebGLRenderer({ antialias: true });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.shadowMap.enabled = true;
+        renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+        renderer.setPixelRatio(window.devicePixelRatio);
+        document.body.appendChild(renderer.domElement);
+
+        // --- Controls ---
+        const controls = new OrbitControls(camera, renderer.domElement);
+        controls.target.set(0, 0.8, 0);
+        controls.enableDamping = true;
+        controls.dampingFactor = 0.05;
+        controls.autoRotate = false;
+        controls.enableZoom = true;
+        controls.maxPolarAngle = Math.PI / 2.2; // Keep above ground
+
+        // --- Lights ---
+        // Ambient
+        const ambientLight = new THREE.AmbientLight(0x404060);
+        scene.add(ambientLight);
+
+        // Main directional light (simulating sun)
+        const dirLight = new THREE.DirectionalLight(0xfff5e6, 1);
+        dirLight.position.set(5, 10, 7);
+        dirLight.castShadow = true;
+        dirLight.receiveShadow = true;
+        dirLight.shadow.mapSize.width = 1024;
+        dirLight.shadow.mapSize.height = 1024;
+        const d = 10;
+        dirLight.shadow.camera.left = -d;
+        dirLight.shadow.camera.right = d;
+        dirLight.shadow.camera.top = d;
+        dirLight.shadow.camera.bottom = -d;
+        dirLight.shadow.camera.near = 1;
+        dirLight.shadow.camera.far = 25;
+        scene.add(dirLight);
+
+        // Fill light from opposite side
+        const fillLight = new THREE.DirectionalLight(0xccddff, 0.5);
+        fillLight.position.set(-3, 2, -4);
+        scene.add(fillLight);
+
+        // Back rim light
+        const rimLight = new THREE.DirectionalLight(0xffeedd, 0.3);
+        rimLight.position.set(-2, 1, -5);
+        scene.add(rimLight);
+
+        // --- Environment ---
+
+        // Ground plane (infinite feel with grid texture)
+        const groundGeometry = new THREE.CircleGeometry(20, 32);
+        const groundMaterial = new THREE.MeshStandardMaterial({ 
+            color: 0x8b9a7a, 
+            roughness: 0.8, 
+            metalness: 0.1,
+            emissive: new THREE.Color(0x334422),
+            emissiveIntensity: 0.1
+        });
+        const ground = new THREE.Mesh(groundGeometry, groundMaterial);
+        ground.rotation.x = -Math.PI / 2;
+        ground.position.y = -0.01;
+        ground.receiveShadow = true;
+        scene.add(ground);
+
+        // Grid helper for visual reference (subtle)
+        const gridHelper = new THREE.GridHelper(20, 20, 0x99aa88, 0x667755);
+        gridHelper.position.y = 0;
+        scene.add(gridHelper);
+
+        // Some simple procedural background elements: low-poly bushes/rocks
+        function addRock(x, z, scale) {
+            const rockGeo = new THREE.DodecahedronGeometry(scale, 0);
+            const rockMat = new THREE.MeshStandardMaterial({ color: 0x7a6a5a, roughness: 0.9 });
+            const rock = new THREE.Mesh(rockGeo, rockMat);
+            rock.position.set(x, scale * 0.5, z);
+            rock.castShadow = true;
+            rock.receiveShadow = true;
+            rock.rotation.set(Math.random(), Math.random(), Math.random());
+            scene.add(rock);
+        }
+        addRock(-3, -4, 0.3);
+        addRock(4, -5, 0.4);
+        addRock(-5, 2, 0.25);
+        addRock(5, 3, 0.35);
+        addRock(-2, 6, 0.2);
+
+        // Small trees or bushes (cone + cylinder)
+        function addBush(x, z, s) {
+            const trunkGeo = new THREE.CylinderGeometry(0.1 * s, 0.15 * s, 0.8 * s, 6);
+            const trunkMat = new THREE.MeshStandardMaterial({ color: 0x6b4f3a });
+            const trunk = new THREE.Mesh(trunkGeo, trunkMat);
+            trunk.position.set(x, 0.4 * s, z);
+            trunk.castShadow = true;
+            trunk.receiveShadow = true;
+            scene.add(trunk);
+
+            const foliageGeo = new THREE.ConeGeometry(0.5 * s, 0.8 * s, 8);
+            const foliageMat = new THREE.MeshStandardMaterial({ color: 0x3a6b3a });
+            const foliage = new THREE.Mesh(foliageGeo, foliageMat);
+            foliage.position.set(x, 1.0 * s, z);
+            foliage.castShadow = true;
+            foliage.receiveShadow = true;
+            scene.add(foliage);
+        }
+        addBush(-4, -2, 0.8);
+        addBush(5, -1, 1.0);
+        addBush(-5, -4, 0.6);
+
+        // --- Skateboard Construction ---
+        const skateboardGroup = new THREE.Group();
+        skateboardGroup.position.set(0, 0.25, 0);
+
+        // Deck: a slightly curved box (we'll use a box with beveled edges via multiple boxes or simple box)
+        const deckLength = 1.8;
+        const deckWidth = 0.6;
+        const deckThickness = 0.08;
+        const deckGeo = new THREE.BoxGeometry(deckLength, deckThickness, deckWidth);
+        const deckMat = new THREE.MeshStandardMaterial({ 
+            color: 0x2a2a2a, 
+            roughness: 0.5, 
+            metalness: 0.2,
+            emissive: new THREE.Color(0x111111)
+        });
+        const deck = new THREE.Mesh(deckGeo, deckMat);
+        deck.castShadow = true;
+        deck.receiveShadow = true;
+        deck.position.y = 0.1;
+        skateboardGroup.add(deck);
+
+        // Add a grip tape texture effect: a slightly larger box on top with different color
+        const gripGeo = new THREE.BoxGeometry(deckLength - 0.1, 0.02, deckWidth - 0.1);
+        const gripMat = new THREE.MeshStandardMaterial({ color: 0x333333, roughness: 0.9 });
+        const grip = new THREE.Mesh(gripGeo, gripMat);
+        grip.position.y = 0.15;
+        grip.castShadow = false;
+        grip.receiveShadow = true;
+        skateboardGroup.add(grip);
+
+        // Trucks (simple metallic boxes)
+        const truckMat = new THREE.MeshStandardMaterial({ color: 0xcccccc, roughness: 0.3, metalness: 0.8 });
+        
+        // Front truck
+        const frontTruckBase = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.1, 0.5), truckMat);
+        frontTruckBase.position.set(0.6, 0.05, 0);
+        frontTruckBase.castShadow = true;
+        frontTruckBase.receiveShadow = true;
+        skateboardGroup.add(frontTruckBase);
+        
+        // Back truck
+        const backTruckBase = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.1, 0.5), truckMat);
+        backTruckBase.position.set(-0.6, 0.05, 0);
+        backTruckBase.castShadow = true;
+        backTruckBase.receiveShadow = true;
+        skateboardGroup.add(backTruckBase);
+
+        // Wheels: we need 4 wheels that will rotate together based on movement
+        const wheelGeo = new THREE.CylinderGeometry(0.15, 0.15, 0.12, 16);
+        const wheelMat = new THREE.MeshStandardMaterial({ color: 0x222222, roughness: 0.7, metalness: 0.1 });
+        
+        // We'll create wheel groups so we can rotate them around their local Y axis (which becomes X after rotation)
+        // Actually, to rotate wheels properly, we'll create wheel objects and rotate them around their local X axis? 
+        // A cylinder's axis is Y by default. For a skateboard wheel, the axis should be along the Z axis (if board faces X).
+        // We'll rotate the wheel geometry so that the cylinder axis aligns with Z. Then rotating around Z will spin the wheel.
+        // Simpler: create cylinder, rotate it so its axis is Z, then rotate around Z to spin.
+        
+        const wheelPositions = [
+            { x: 0.6, z: 0.35 }, // front right
+            { x: 0.6, z: -0.35 }, // front left
+            { x: -0.6, z: 0.35 }, // back right
+            { x: -0.6, z: -0.35 }  // back left
+        ];
+
+        const wheels = []; // Store wheels for animation
+
+        wheelPositions.forEach(pos => {
+            const wheelGroup = new THREE.Group();
+            wheelGroup.position.set(pos.x, 0.05, pos.z);
+            
+            const wheelMesh = new THREE.Mesh(wheelGeo, wheelMat);
+            // Rotate geometry so cylinder axis is along Z
+            wheelMesh.rotation.x = Math.PI / 2;
+            wheelMesh.castShadow = true;
+            wheelMesh.receiveShadow = true;
+            
+            wheelGroup.add(wheelMesh);
+            
+            // Add a small hub for detail
+            const hubGeo = new THREE.CylinderGeometry(0.06, 0.06, 0.14, 8);
+            const hubMat = new THREE.MeshStandardMaterial({ color: 0xffaa00, metalness: 0.9, roughness: 0.2 });
+            const hub = new THREE.Mesh(hubGeo, hubMat);
+            hub.rotation.x = Math.PI / 2;
+            hub.castShadow = true;
+            wheelGroup.add(hub);
+            
+            skateboardGroup.add(wheelGroup);
+            wheels.push(wheelGroup); // We'll rotate the group's Z rotation? Actually we want to rotate the wheel around its local Z axis.
+            // But the wheel mesh is rotated, so rotating the group around Z will spin the wheel correctly.
+            // However, the wheelGroup itself is positioned; rotating it around Z will spin the wheel around its axle. 
+            // But the group's Z axis is aligned with world Z? Since we haven't rotated the group, yes. 
+            // But the wheel mesh is rotated inside, so spinning the group around Z will rotate the wheel mesh around its axis.
+            // Let's verify: wheelMesh has rotation.x = PI/2, so its local Y is now along world Z? Actually, cylinder's axis is Y, after rotation X by 90deg, the axis becomes Z. So rotating the group around Z will spin the wheel around its axle (Z). Perfect.
+        });
+
+        scene.add(skateboardGroup);
+
+        // --- Pelican Construction ---
+        const pelicanGroup = new THREE.Group();
+        pelicanGroup.position.set(0, 0.55, 0); // Sit on top of deck (deck top at y ~0.2, plus wheels height? Actually skateboardGroup is at y=0.25, deck top at 0.25+0.15=0.4, so pelican should be at 0.4+something)
+        // Let's adjust: skateboardGroup y=0.25, deck position y=0.1 within group => world y=0.35. Grip y=0.15 => 0.4. Pelican body center should be around 0.6-0.7.
+        // We'll set pelicanGroup y=0.45 and then body offsets.
+        
+        // Body: ellipsoid (scaled sphere)
+        const bodyGeo = new THREE.SphereGeometry(0.45, 16, 16);
+        const bodyMat = new THREE.MeshStandardMaterial({ color: 0xf0f0f0, roughness: 0.7, emissive: new THREE.Color(0x222222), emissiveIntensity: 0.1 });
+        const body = new THREE.Mesh(bodyGeo, bodyMat);
+        body.scale.set(1.2, 0.9, 0.8);
+        body.position.y = 0.45;
+        body.castShadow = true;
+        body.receiveShadow = true;
+        pelicanGroup.add(body);
+
+        // Belly (slightly darker)
+        const bellyGeo = new THREE.SphereGeometry(0.35, 12, 12);
+        const bellyMat = new THREE.MeshStandardMaterial({ color: 0xdddddd, roughness: 0.8 });
+        const belly = new THREE.Mesh(bellyGeo, bellyMat);
+        belly.scale.set(1.0, 0.7, 0.7);
+        belly.position.set(0, 0.3, 0.1);
+        belly.castShadow = true;
+        belly.receiveShadow = true;
+        pelicanGroup.add(belly);
+
+        // Neck: a bent cylinder (or several segments)
+        const neckMat = new THREE.MeshStandardMaterial({ color: 0xf0f0f0, roughness: 0.7 });
+        
+        // Lower neck
+        const neck1Geo = new THREE.CylinderGeometry(0.12, 0.15, 0.4, 8);
+        const neck1 = new THREE.Mesh(neck1Geo, neckMat);
+        neck1.position.set(0.2, 0.75, 0.1);
+        neck1.rotation.z = -0.3;
+        neck1.rotation.x = 0.2;
+        neck1.castShadow = true;
+        neck1.receiveShadow = true;
+        pelicanGroup.add(neck1);
+
+        // Upper neck
+        const neck2Geo = new THREE.CylinderGeometry(0.1, 0.12, 0.35, 8);
+        const neck2 = new THREE.Mesh(neck2Geo, neckMat);
+        neck2.position.set(0.35, 1.05, 0.15);
+        neck2.rotation.z = -0.5;
+        neck2.rotation.x = 0.1;
+        neck2.castShadow = true;
+        neck2.receiveShadow = true;
+        pelicanGroup.add(neck2);
+
+        // Head
+        const headGeo = new THREE.SphereGeometry(0.2, 12, 12);
+        const headMat = new THREE.MeshStandardMaterial({ color: 0xf0f0f0, roughness: 0.6 });
+        const head = new THREE.Mesh(headGeo, headMat);
+        head.position.set(0.5, 1.25, 0.2);
+        head.castShadow = true;
+        head.receiveShadow = true;
+        pelicanGroup.add(head);
+
+        // Beak (large pelican bill) - upper part
+        const beakUpperGeo = new THREE.ConeGeometry(0.12, 0.6, 8);
+        const beakMat = new THREE.MeshStandardMaterial({ color: 0xffaa00, roughness: 0.4 });
+        const beakUpper = new THREE.Mesh(beakUpperGeo, beakMat);
+        beakUpper.rotation.z = -0.2;
+        beakUpper.rotation.x = 0.1;
+        beakUpper.position.set(0.75, 1.25, 0.2);
+        beakUpper.castShadow = true;
+        beakUpper.receiveShadow = true;
+        pelicanGroup.add(beakUpper);
+
+        // Beak lower (pouch) - a scaled sphere
+        const pouchGeo = new THREE.SphereGeometry(0.12, 8, 8);
+        const pouchMat = new THREE.MeshStandardMaterial({ color: 0xffcc88, roughness: 0.6 });
+        const pouch = new THREE.Mesh(pouchGeo, pouchMat);
+        pouch.scale.set(1.8, 0.6, 0.8);
+        pouch.position.set(0.8, 1.12, 0.2);
+        pouch.castShadow = true;
+        pouch.receiveShadow = true;
+        pelicanGroup.add(pouch);
+
+        // Eyes
+        const eyeGeo = new THREE.SphereGeometry(0.04, 6, 6);
+        const eyeMat = new THREE.MeshStandardMaterial({ color: 0x000000 });
+        const eyeL = new THREE.Mesh(eyeGeo, eyeMat);
+        eyeL.position.set(0.52, 1.32, 0.32);
+        pelicanGroup.add(eyeL);
+        const eyeR = new THREE.Mesh(eyeGeo, eyeMat);
+        eyeR.position.set(0.52, 1.32, 0.08);
+        pelicanGroup.add(eyeR);
+
+        // Wings (simple boxes or flattened spheres)
+        const wingGeo = new THREE.SphereGeometry(0.35, 8, 8);
+        const wingMat = new THREE.MeshStandardMaterial({ color: 0xdddddd, roughness: 0.8 });
+        
+        const wingL = new THREE.Mesh(wingGeo, wingMat);
+        wingL.scale.set(0.2, 0.6, 0.8);
+        wingL.position.set(-0.3, 0.6, 0.4);
+        wingL.rotation.z = 0.3;
+        wingL.castShadow = true;
+        wingL.receiveShadow = true;
+        pelicanGroup.add(wingL);
+        
+        const wingR = new THREE.Mesh(wingGeo, wingMat);
+        wingR.scale.set(0.2, 0.6, 0.8);
+        wingR.position.set(-0.3, 0.6, -0.4);
+        wingR.rotation.z = 0.3;
+        wingR.castShadow = true;
+        wingR.receiveShadow = true;
+        pelicanGroup.add(wingR);
+
+        // Tail (small cone)
+        const tailGeo = new THREE.ConeGeometry(0.15, 0.3, 6);
+        const tailMat = new THREE.MeshStandardMaterial({ color: 0xcccccc });
+        const tail = new THREE.Mesh(tailGeo, tailMat);
+        tail.position.set(-0.5, 0.5, 0);
+        tail.rotation.z = 0.5;
+        tail.castShadow = true;
+        tail.receiveShadow = true;
+        pelicanGroup.add(tail);
+
+        // Legs and feet (we'll animate these for pushing)
+        // We'll create two leg groups, each with an upper and lower segment and a foot.
+        // For simplicity, we'll use cylinders and boxes.
+        
+        const legMat = new THREE.MeshStandardMaterial({ color: 0xffaa00, roughness: 0.6 });
+        const footMat = new THREE.MeshStandardMaterial({ color: 0xff8800, roughness: 0.7 });
+
+        // Left leg (back leg, z positive)
+        const leftLegGroup = new THREE.Group();
+        leftLegGroup.position.set(-0.1, 0.3, 0.3); // hip position relative to pelicanGroup
+        pelicanGroup.add(leftLegGroup);
+
+        // Upper leg
+        const upperLegLGeo = new THREE.CylinderGeometry(0.07, 0.07, 0.3, 6);
+        const upperLegL = new THREE.Mesh(upperLegLGeo, legMat);
+        upperLegL.position.y = -0.15;
+        upperLegL.castShadow = true;
+        upperLegL.receiveShadow = true;
+        leftLegGroup.add(upperLegL);
+
+        // Lower leg (we'll pivot at knee)
+        const lowerLegLGroup = new THREE.Group();
+        lowerLegLGroup.position.y = -0.3;
+        leftLegGroup.add(lowerLegLGroup);
+
+        const lowerLegLGeo = new THREE.CylinderGeometry(0.06, 0.06, 0.3, 6);
+        const lowerLegL = new THREE.Mesh(lowerLegLGeo, legMat);
+        lowerLegL.position.y = -0.15;
+        lowerLegL.castShadow = true;
+        lowerLegL.receiveShadow = true;
+        lowerLegLGroup.add(lowerLegL);
+
+        // Foot (flattened box)
+        const footLGeo = new THREE.BoxGeometry(0.18, 0.06, 0.25);
+        const footL = new THREE.Mesh(footLGeo, footMat);
+        footL.position.set(0.05, -0.32, 0.05);
+        footL.castShadow = true;
+        footL.receiveShadow = true;
+        lowerLegLGroup.add(footL);
+
+        // Right leg (front leg, z negative)
+        const rightLegGroup = new THREE.Group();
+        rightLegGroup.position.set(-0.1, 0.3, -0.3);
+        pelicanGroup.add(rightLegGroup);
+
+        const upperLegRGeo = new THREE.CylinderGeometry(0.07, 0.07, 0.3, 6);
+        const upperLegR = new THREE.Mesh(upperLegRGeo, legMat);
+        upperLegR.position.y = -0.15;
+        upperLegR.castShadow = true;
+        upperLegR.receiveShadow = true;
+        rightLegGroup.add(upperLegR);
+
+        const lowerLegRGroup = new THREE.Group();
+        lowerLegRGroup.position.y = -0.3;
+        rightLegGroup.add(lowerLegRGroup);
+
+        const lowerLegRGeo = new THREE.CylinderGeometry(0.06, 0.06, 0.3, 6);
+        const lowerLegR = new THREE.Mesh(lowerLegRGeo, legMat);
+        lowerLegR.position.y = -0.15;
+        lowerLegR.castShadow = true;
+        lowerLegR.receiveShadow = true;
+        lowerLegRGroup.add(lowerLegR);
+
+        const footRGeo = new THREE.BoxGeometry(0.18, 0.06, 0.25);
+        const footR = new THREE.Mesh(footRGeo, footMat);
+        footR.position.set(0.05, -0.32, 0.05);
+        footR.castShadow = true;
+        footR.receiveShadow = true;
+        lowerLegRGroup.add(footR);
+
+        // Add pelican to scene
+        scene.add(pelicanGroup);
+
+        // Adjust overall positions to sit nicely on board
+        skateboardGroup.position.y = 0.25;
+        pelicanGroup.position.y = 0.55; // Base height
+
+        // --- Animation Variables ---
+        let clock = new THREE.Clock();
+
+        // We'll simulate a forward speed and make the board move in a circle or just bob? 
+        // The prompt says "push-off so the legs drive the board, the wheels rotate consistently with movement, and the body moves in coordination."
+        // We'll animate the board moving forward and slightly bobbing, with wheels rotating based on speed.
+        // To keep it centered, we'll move the board in a circle or oscillate back and forth? 
+        // Better: keep the board in place and animate the environment moving? Or move the whole group and have camera follow? 
+        // But we want interactive controls, so moving the board might make it go out of view.
+        // Instead, we'll have the board move in a small circle (like a carousel) so it stays in view, and the camera can orbit.
+        // That way wheels rotate and legs push off.
+        
+        // Actually, to make it feel like a continuous ride, we can move the board in a large circle.
+        // But the prompt says "pelican riding a skateboard" - likely a stationary scene with animation of pushing.
+        // To avoid it going out of view, we'll animate the board moving left and right slightly, and rotating wheels accordingly.
+        // Or we can have it move in a circle around the origin with radius 1.5, and the camera can follow? 
+        // But OrbitControls target is fixed at (0,0.8,0). If board moves, we'd need to update target, but that might be disorienting.
+        
+        // I'll implement a gentle back-and-forth motion (like carving) plus leg push animation.
+        // The wheels will rotate based on the derivative of the board's x position.
+        
+        // Let's define a motion path: x = sin(time) * 0.8, z = cos(time*0.7) * 0.5, and rotation to face direction.
+        // This will make the board move in a small figure-eight or lissajous curve.
+        
+        // For simplicity and to keep focus, I'll make the board oscillate left-right and slightly forward-back, with rotation.
+        // And the legs will push off in sync.
+        
+        // Let's define variables:
+        let boardTime = 0;
+        const speed = 1.5; // rad per second for motion
+
+        // Store initial positions for legs
+        // We'll animate leg angles for pushing
+
+        // We also need to animate the pelican body (bobbing) and head bob.
+        const initialPelicanY = pelicanGroup.position.y;
+        const initialSkateboardY = skateboardGroup.position.y;
+
+        // --- Animation Loop ---
+        function animate() {
+            const delta = clock.getDelta();
+            const elapsedTime = performance.now() * 0.001; // seconds
+
+            // Update board motion (a smooth oscillation)
+            // We'll use sine waves to create a gentle carving motion
+            const t = elapsedTime * 0.8;
+            
+            // Board position: gentle side-to-side and forward-back
+            const boardX = Math.sin(t) * 0.6;
+            const boardZ = Math.cos(t * 0.7) * 0.4;
+            
+            // Rotation: face direction of movement (approx)
+            // Derivative of position to get direction
+            const dx = Math.cos(t) * 0.6 * 0.8; // d(boardX)/dt
+            const dz = -Math.sin(t * 0.7) * 0.4 * 0.7 * 0.8; // d(boardZ)/dt
+            const angle = Math.atan2(dz, dx);
+            
+            // Apply to skateboardGroup and pelicanGroup (they move together)
+            skateboardGroup.position.x = boardX;
+            skateboardGroup.position.z = boardZ;
+            skateboardGroup.rotation.y = angle;
+            
+            pelicanGroup.position.x = boardX;
+            pelicanGroup.position.z = boardZ;
+            pelicanGroup.rotation.y = angle;
+            
+            // Wheel rotation: based on distance traveled (approx speed)
+            // We'll compute a pseudo speed from the derivative magnitude
+            const speedMag = Math.sqrt(dx*dx + dz*dz) * 10; // scaling factor
+            // Rotate wheels around their local Z axis (which is the axle)
+            wheels.forEach(wheel => {
+                wheel.rotation.z -= speedMag * delta * 20; // adjust factor for visual
+            });
+            
+            // Leg push animation: simulate pushing off the ground
+            // We'll animate the leg groups' rotations to mimic pushing
+            // Left leg (back) pushes then returns
+            const pushCycle = Math.sin(t * 3); // fast cycle
+            // We want the leg to extend down and back, then return
+            // Upper leg rotation around X axis (forward/back)
+            // Lower leg rotation around X axis (bending)
+            
+            // Left leg: push when pushCycle > 0
+            const leftPush = Math.max(0, Math.sin(t * 4)) * 0.8;
+            // Right leg: opposite phase
+            const rightPush = Math.max(0, Math.sin(t * 4 + Math.PI)) * 0.8;
+            
+            // Apply to left leg
+            leftLegGroup.rotation.x = -0.3 + leftPush * 0.6; // swing back and forth
+            lowerLegLGroup.rotation.x = 0.4 - leftPush * 0.8; // bend knee
+            
+            // Right leg
+            rightLegGroup.rotation.x = -0.3 + rightPush * 0.6;
+            lowerLegRGroup.rotation.x = 0.4 - rightPush * 0.8;
+            
+            // Body bob: slight vertical movement and tilt
+            const bob = Math.sin(t * 6) * 0.03;
+            pelicanGroup.position.y = initialPelicanY + bob;
+            pelicanGroup.rotation.z = Math.sin(t * 2) * 0.05;
+            pelicanGroup.rotation.x = Math.sin(t * 1.5) * 0.03;
+            
+            // Head bob (nested in pelicanGroup, so we can add slight extra rotation to head? 
+            // We'll just leave as is, or add a small offset to head position? Not necessary.
+            
+            // Skateboard slight tilt (lean into turns)
+            skateboardGroup.rotation.z = Math.sin(t) * 0.1;
+            
+            // Update controls
+            controls.update();
+            
+            // Render
+            renderer.render(scene, camera);
+            requestAnimationFrame(animate);
+        }
+
+        // Start animation
+        animate();
+
+        // --- Handle Window Resize ---
+        window.addEventListener('resize', onWindowResize, false);
+        function onWindowResize() {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        }
+
+        // Add some sparkles or dust? Not needed.
+
+        // Add a subtle point light near pelican for warmth
+        const pointLight = new THREE.PointLight(0xffaa88, 0.5, 10);
+        pointLight.position.set(1, 2, 2);
+        scene.add(pointLight);
+
+        // Add a hemisphere light for better ambient
+        const hemiLight = new THREE.HemisphereLight(0xffffff, 0x444444, 0.6);
+        scene.add(hemiLight);
+
+        // Adjust initial camera target
+        controls.target.set(0, 0.8, 0);
+        
+    </script>
+</body>
+</html>

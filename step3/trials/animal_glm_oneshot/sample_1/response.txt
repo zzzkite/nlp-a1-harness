@@ -1,0 +1,413 @@
+
+
+```html
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Flamingo on a Unicycle - 3D Interactive Scene</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        body { margin: 0; overflow: hidden; background-color: #1a1a2e; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+        #canvas-container { width: 100vw; height: 100vh; display: block; }
+        .ui-panel {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            background: rgba(255, 255, 255, 0.1);
+            backdrop-filter: blur(10px);
+            padding: 20px;
+            border-radius: 16px;
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            color: white;
+            width: 280px;
+            box-shadow: 0 4px 30px rgba(0, 0, 0, 0.5);
+            transition: opacity 0.3s;
+        }
+        .ui-panel:hover { opacity: 1; }
+        .slider-container { margin: 15px 0; }
+        .slider-label { display: flex; justify-content: space-between; margin-bottom: 5px; font-size: 0.9rem; }
+        input[type=range] { width: 100%; cursor: pointer; accent-color: #ff69b4; }
+        button {
+            background: linear-gradient(135deg, #ff69b4, #ff1493);
+            border: none;
+            padding: 10px 20px;
+            color: white;
+            border-radius: 8px;
+            cursor: pointer;
+            font-weight: bold;
+            width: 100%;
+            margin-top: 10px;
+            transition: transform 0.1s, box-shadow 0.2s;
+        }
+        button:hover { transform: translateY(-2px); box-shadow: 0 4px 15px rgba(255, 20, 147, 0.4); }
+        button:active { transform: translateY(0); }
+        .title { font-size: 1.2rem; font-weight: bold; margin-bottom: 5px; background: -webkit-linear-gradient(45deg, #ff69b4, #00ffff); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+        .instructions { font-size: 0.8rem; opacity: 0.7; margin-top: 15px; line-height: 1.4; }
+    </style>
+</head>
+<body>
+
+    <!-- UI Overlay -->
+    <div class="ui-panel">
+        <div class="title">Flamingo Unicycle</div>
+        <div class="slider-container">
+            <div class="slider-label"><span>Speed</span><span id="speed-val">1.0x</span></div>
+            <input type="range" id="speed-slider" min="0" max="3" step="0.1" value="1">
+        </div>
+        <div class="slider-container">
+            <div class="slider-label"><span>Flamingo Color</span></div>
+            <input type="color" id="color-picker" value="#ff69b4" style="width: 100%; height: 30px; border:none; border-radius: 4px; cursor: pointer;">
+        </div>
+        <button id="toggle-anim">Pause Animation</button>
+        <div class="instructions">
+            <p><strong>Controls:</strong></p>
+            <p>• Left Click + Drag to Rotate Camera</p>
+            <p>• Scroll to Zoom</p>
+            <p>• Right Click to Pan</p>
+        </div>
+    </div>
+
+    <div id="canvas-container"></div>
+
+    <!-- Import Three.js as module -->
+    <script type="importmap">
+        {
+            "imports": {
+                "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+                "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+            }
+        }
+    </script>
+
+    <script type="module">
+        import * as THREE from 'three';
+        import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+        // --- Configuration ---
+        const CONFIG = {
+            wheelRadius: 1.2,
+            wheelWidth: 0.3,
+            flamingoColor: 0xff69b4,
+            bgColor: 0x1a1a2e,
+            gridColor: 0x00ffff,
+            gridOpacity: 0.15
+        };
+
+        // --- State ---
+        let state = {
+            speed: 1.0,
+            isPlaying: true,
+            time: 0
+        };
+
+        // --- Scene Setup ---
+        const container = document.getElementById('canvas-container');
+        const scene = new THREE.Scene();
+        scene.background = new THREE.Color(CONFIG.bgColor);
+        scene.fog = new THREE.Fog(CONFIG.bgColor, 10, 50);
+
+        const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 100);
+        camera.position.set(5, 6, 8);
+
+        const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+        renderer.shadowMap.enabled = true;
+        renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+        container.appendChild(renderer.domElement);
+
+        // --- Controls ---
+        const controls = new OrbitControls(camera, renderer.domElement);
+        controls.enableDamping = true;
+        controls.dampingFactor = 0.05;
+        controls.maxPolarAngle = Math.PI / 2 - 0.05; // Don't go below ground
+        controls.minDistance = 3;
+        controls.maxDistance = 20;
+
+        // --- Lighting ---
+        const ambientLight = new THREE.AmbientLight(0xffffff, 0.4);
+        scene.add(ambientLight);
+
+        const dirLight = new THREE.DirectionalLight(0xffffff, 1);
+        dirLight.position.set(5, 10, 5);
+        dirLight.castShadow = true;
+        dirLight.shadow.mapSize.width = 2048;
+        dirLight.shadow.mapSize.height = 2048;
+        dirLight.shadow.camera.near = 0.5;
+        dirLight.shadow.camera.far = 50;
+        dirLight.shadow.camera.left = -10;
+        dirLight.shadow.camera.right = 10;
+        dirLight.shadow.camera.top = 10;
+        dirLight.shadow.camera.bottom = -10;
+        scene.add(dirLight);
+
+        // Add a rim light for cool effect
+        const rimLight = new THREE.PointLight(CONFIG.gridColor, 0.8, 20);
+        rimLight.position.set(-5, 2, -5);
+        scene.add(rimLight);
+
+        // --- Geometry Builders ---
+
+        // 1. Floor / Environment
+        const floorGroup = new THREE.Group();
+        scene.add(floorGroup);
+
+        // Moving Grid
+        const gridHelper = new THREE.GridHelper(200, 100, CONFIG.gridColor, CONFIG.gridColor);
+        gridHelper.position.y = -0.01;
+        gridHelper.material.opacity = CONFIG.gridOpacity;
+        gridHelper.material.transparent = true;
+        floorGroup.add(gridHelper);
+
+        // Infinite Plane (to catch shadows)
+        const planeGeometry = new THREE.PlaneGeometry(200, 200);
+        const planeMaterial = new THREE.MeshStandardMaterial({ 
+            color: CONFIG.bgColor,
+            roughness: 0.8,
+            metalness: 0.2
+        });
+        const plane = new THREE.Mesh(planeGeometry, planeMaterial);
+        plane.rotation.x = -Math.PI / 2;
+        plane.position.y = -0.02;
+        plane.receiveShadow = true;
+        scene.add(plane);
+
+        // 2. The Flamingo Group
+        const flamingoGroup = new THREE.Group();
+        scene.add(flamingoGroup);
+
+        // Materials
+        const bodyMaterial = new THREE.MeshStandardMaterial({ 
+            color: CONFIG.flamingoColor, 
+            roughness: 0.4,
+            metalness: 0.1
+        });
+        const legMaterial = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.2 });
+        const metalMaterial = new THREE.MeshStandardMaterial({ color: 0xaaaaaa, roughness: 0.2, metalness: 0.8 });
+        const beakMaterial = new THREE.MeshStandardMaterial({ color: 0xffcc00, roughness: 0.3 });
+        const eyeMaterial = new THREE.MeshStandardMaterial({ color: 0x000000 });
+
+        // Body
+        const bodyGeo = new THREE.CapsuleGeometry(0.6, 2.2, 4, 16);
+        const body = new THREE.Mesh(bodyGeo, bodyMaterial);
+        body.position.y = 1.6;
+        body.castShadow = true;
+        flamingoGroup.add(body);
+
+        // Head
+        const headGroup = new THREE.Group();
+        headGroup.position.set(0, 1.6 + 1.1, 0); // Position top of body
+        flamingoGroup.add(headGroup);
+
+        const headGeo = new THREE.SphereGeometry(0.5, 16, 16);
+        const head = new THREE.Mesh(headGeo, bodyMaterial);
+        head.castShadow = true;
+        headGroup.add(head);
+
+        // Beak
+        const beakGeo = new THREE.ConeGeometry(0.15, 0.8, 16);
+        const beak = new THREE.Mesh(beakGeo, beakMaterial);
+        beak.rotation.x = Math.PI / 2;
+        beak.position.z = 0.4;
+        beak.position.y = 0.1;
+        headGroup.add(beak);
+
+        // Eye
+        const eyeGeo = new THREE.SphereGeometry(0.08, 16, 16);
+        const eye = new THREE.Mesh(eyeGeo, eyeMaterial);
+        eye.position.set(0.15, 0.1, 0.45);
+        headGroup.add(eye);
+
+        // Neck (Curve)
+        const neckGeo = new THREE.CylinderGeometry(0.15, 0.3, 0.8, 8);
+        const neck = new THREE.Mesh(neckGeo, bodyMaterial);
+        neck.position.set(0, -0.4, 0.1);
+        neck.rotation.z = -Math.PI / 4;
+        neck.rotation.x = -Math.PI / 6;
+        headGroup.add(neck);
+
+        // Legs
+        // We need a hierarchy: Hip -> UpperLeg -> LowerLeg -> Foot
+        
+        const createLeg = (xOffset) => {
+            const legGroup = new THREE.Group();
+            legGroup.position.set(xOffset, 0.5, 0.2); // Hip position relative to body
+            flamingoGroup.add(legGroup);
+
+            // Upper Leg
+            const upperLegGeo = new THREE.CylinderGeometry(0.08, 0.06, 1.2, 8);
+            const upperLeg = new THREE.Mesh(upperLegGeo, legMaterial);
+            upperLeg.position.y = -0.6; // Pivot at top
+            upperLeg.castShadow = true;
+            legGroup.add(upperLeg);
+
+            // Knee
+            const kneeGeo = new THREE.SphereGeometry(0.1, 16, 16);
+            const knee = new THREE.Mesh(kneeGeo, legMaterial);
+            knee.position.y = -1.2;
+            legGroup.add(knee);
+
+            // Lower Leg
+            const lowerLegGeo = new THREE.CylinderGeometry(0.06, 0.04, 1.2, 8);
+            const lowerLeg = new THREE.Mesh(lowerLegGeo, legMaterial);
+            lowerLeg.position.y = -0.6; // Relative to knee
+            lowerLeg.position.z = 0.1; // Offset to avoid collision
+            lowerLeg.castShadow = true;
+            legGroup.add(lowerLeg);
+
+            // Foot
+            const footGeo = new THREE.BoxGeometry(0.2, 0.1, 0.4);
+            const foot = new THREE.Mesh(footGeo, legMaterial);
+            foot.position.set(0.05, -1.2, 0.1);
+            legGroup.add(foot);
+
+            return { group: legGroup, upper: upperLeg, lower: lowerLeg, knee: knee };
+        };
+
+        const leftLeg = createLeg(-0.35);
+        const rightLeg = createLeg(0.35);
+
+        // 3. The Unicycle
+        const unicycleGroup = new THREE.Group();
+        unicycleGroup.position.set(0, 0.6, 0); // Bottom of body
+        flamingoGroup.add(unicycleGroup);
+
+        // Seat
+        const seatGeo = new THREE.CylinderGeometry(0.2, 0.2, 0.1, 16);
+        const seat = new THREE.Mesh(seatGeo, metalMaterial);
+        seat.rotation.x = Math.PI / 2;
+        seat.position.y = 0.1;
+        unicycleGroup.add(seat);
+
+        // Frame
+        const frameMaterial = new THREE.MeshStandardMaterial({ color: 0x333333, metalness: 0.6, roughness: 0.4 });
+        const frameGeo = new THREE.TorusGeometry(0.5, 0.05, 8, 20, Math.PI); // Curved frame
+        const frame = new THREE.Mesh(frameGeo, frameMaterial);
+        frame.position.y = 0.1;
+        frame.rotation.z = Math.PI / 2;
+        unicycleGroup.add(frame);
+
+        // Wheel
+        const wheelGroup = new THREE.Group();
+        wheelGroup.position.set(0, -0.2, 0);
+        unicycleGroup.add(wheelGroup);
+
+        // Tire
+        const tireGeo = new THREE.TorusGeometry(CONFIG.wheelRadius, 0.08, 16, 32);
+        const tireMat = new THREE.MeshStandardMaterial({ color: 0x111111 });
+        const tire = new THREE.Mesh(tireGeo, tireMat);
+        tire.rotation.x = Math.PI / 2;
+        wheelGroup.add(tire);
+
+        // Spokes (Visuals)
+        const spokeGeo = new THREE.CylinderGeometry(0.02, 0.02, CONFIG.wheelRadius * 2, 8);
+        const spoke1 = new THREE.Mesh(spokeGeo, metalMaterial);
+        spoke1.rotation.x = Math.PI / 2;
+        wheelGroup.add(spoke1);
+        
+        const spoke2 = new THREE.Mesh(spokeGeo, metalMaterial);
+        spoke2.rotation.x = Math.PI / 2;
+        spoke2.rotation.z = Math.PI / 2;
+        wheelGroup.add(spoke2);
+
+        // Hub
+        const hubGeo = new THREE.CylinderGeometry(0.15, 0.15, 0.2, 16);
+        const hub = new THREE.Mesh(hubGeo, metalMaterial);
+        wheelGroup.add(hub);
+
+        // --- Interaction Logic ---
+        
+        // Speed Slider
+        const speedSlider = document.getElementById('speed-slider');
+        const speedVal = document.getElementById('speed-val');
+        speedSlider.addEventListener('input', (e) => {
+            state.speed = parseFloat(e.target.value);
+            speedVal.innerText = state.speed.toFixed(1) + 'x';
+        });
+
+        // Color Picker
+        const colorPicker = document.getElementById('color-picker');
+        colorPicker.addEventListener('input', (e) => {
+            const color = e.target.value;
+            bodyMaterial.color.set(color);
+            rimLight.color.set(color);
+        });
+
+        // Pause Button
+        const toggleBtn = document.getElementById('toggle-anim');
+        toggleBtn.addEventListener('click', () => {
+            state.isPlaying = !state.isPlaying;
+            toggleBtn.innerText = state.isPlaying ? "Pause Animation" : "Resume Animation";
+        });
+
+        // --- Animation Loop ---
+
+        const clock = new THREE.Clock();
+
+        function animate() {
+            requestAnimationFrame(animate);
+
+            const delta = clock.getDelta();
+            
+            if (state.isPlaying) {
+                state.time += delta * state.speed;
+
+                // 1. Rotate Wheel
+                // Rotation speed = linear velocity / radius
+                const wheelRotationSpeed = (state.speed * 5) / CONFIG.wheelRadius;
+                wheelGroup.rotation.y -= wheelRotationSpeed * delta;
+
+                // 2. Pedaling Animation (Inverse Kinematics approximation)
+                // Pedal 1 (Front) moves down as time increases (Sin)
+                // Pedal 2 (Back) moves up as time increases (Cos)
+                
+                const pedalAngle = state.time * state.speed * 5; // Base rotation
+                
+                // Front Leg Logic
+                // Upper leg rotates around Z axis (relative to hip group)
+                const frontLegAngle = Math.sin(pedalAngle) * 0.6; 
+                leftLeg.group.rotation.z = frontLegAngle;
+                
+                // Lower leg follows
+                // Simple logic: Knee bends opposite to upper leg to reach pedal
+                leftLeg.lower.rotation.x = -frontLegAngle * 0.8;
+
+                // Back Leg Logic
+                const backLegAngle = Math.cos(pedalAngle) * 0.6;
+                rightLeg.group.rotation.z = backLegAngle;
+                rightLeg.lower.rotation.x = -backLegAngle * 0.8;
+
+                // 3. Body Bobbing (Balance)
+                // Flamingo bobs up and down slightly
+                const bobOffset = Math.sin(state.time * 3) * 0.05;
+                flamingoGroup.position.y = bobOffset;
+
+                // 4. Tilt
+                // Lean forward slightly based on speed
+                const lean = Math.min(state.speed * 0.05, 0.2);
+                flamingoGroup.rotation.z = lean;
+
+                // 5. Move Environment
+                // Move the grid texture offset
+                gridHelper.position.z = (state.time * state.speed * 10) % 10;
+            }
+
+            controls.update();
+            renderer.render(scene, camera);
+        }
+
+        // --- Resize Handler ---
+        window.addEventListener('resize', () => {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        });
+
+        // Start
+        animate();
+    </script>
+</body>
+</html>
+```

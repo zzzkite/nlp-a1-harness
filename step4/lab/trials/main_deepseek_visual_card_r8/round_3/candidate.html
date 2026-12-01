@@ -1,0 +1,563 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Pelican on a Bicycle – Three.js</title>
+<style>
+  html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: #87CEEB; }
+  #info {
+    position: absolute; top: 16px; left: 16px; color: #fff;
+    background: rgba(0,0,0,0.55); padding: 8px 14px; border-radius: 18px;
+    font-family: system-ui, sans-serif; font-size: 13px; pointer-events: none;
+    user-select: none; backdrop-filter: blur(4px);
+    border: 1px solid rgba(255,255,255,0.2);
+  }
+</style>
+</head>
+<body>
+<div id="info">🐧 Pelican Pedaling • Drag to orbit • Scroll to zoom</div>
+
+<!--
+SCENE_MANIFEST
+camera: position (5.5, 3.2, 7.5), target (0, 1.4, 0), perspective 45deg, OrbitControls with damping.
+pelican: body ellipsoid, neck cylinder, head sphere, upper/lower beak cones, pouch sphere, eyes, two wings, tail cone, two legs (thigh+shin cylinders) with feet boxes.
+bicycle: two wheels (torus tire + rim + 10 spokes + hub), frame tubes (seat/down/top/head/chain/seat stays/fork), seat post + seat, handlebar stem + bar + grips, crank group with two crank arms and two pedals.
+pedal-to-leg mapping: crankGroup.rotation.x = phase; pedal world positions sampled each frame; two-bone IK (law of cosines) solves knee from hip (pelican body offset) to pedal; thigh and shin cylinders updated to connect hip->knee->pedal; feet placed at pedal positions.
+wheel rotation mapping: frontWheel.rotation.x = rearWheel.rotation.x = phase * 1.5 (consistent with crank phase, rolling forward).
+-->
+
+<script type="importmap">
+{
+  "imports": {
+    "three": "./vendor/three.module.js",
+    "three/addons/": "./vendor/addons/"
+  }
+}
+</script>
+
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+// ---------- Renderer ----------
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+document.body.appendChild(renderer.domElement);
+
+// ---------- Scene ----------
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x87CEEB);
+scene.fog = new THREE.Fog(0x87CEEB, 22, 60);
+
+// ---------- Camera ----------
+const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 200);
+camera.position.set(5.5, 3.2, 7.5);
+camera.lookAt(0, 1.4, 0);
+
+// ---------- Controls ----------
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.target.set(0, 1.4, 0);
+controls.enableDamping = true;
+controls.dampingFactor = 0.08;
+controls.minDistance = 3;
+controls.maxDistance = 20;
+controls.maxPolarAngle = Math.PI / 2.05;
+controls.update();
+
+// ---------- Lights ----------
+scene.add(new THREE.HemisphereLight(0xbfe3ff, 0x4a6b3a, 0.9));
+
+const sun = new THREE.DirectionalLight(0xfff2d8, 2.0);
+sun.position.set(8, 14, 6);
+sun.castShadow = true;
+sun.shadow.mapSize.set(2048, 2048);
+sun.shadow.camera.left = -12;
+sun.shadow.camera.right = 12;
+sun.shadow.camera.top = 12;
+sun.shadow.camera.bottom = -12;
+sun.shadow.camera.near = 1;
+sun.shadow.camera.far = 40;
+sun.shadow.bias = -0.0004;
+scene.add(sun);
+
+const fill = new THREE.DirectionalLight(0xcfe4ff, 0.5);
+fill.position.set(-6, 5, -8);
+scene.add(fill);
+
+const rim = new THREE.DirectionalLight(0xffe6c0, 0.4);
+rim.position.set(-4, 3, 9);
+scene.add(rim);
+
+// ---------- Environment ----------
+const ground = new THREE.Mesh(
+  new THREE.CircleGeometry(40, 64),
+  new THREE.MeshStandardMaterial({ color: 0x7ec850, roughness: 0.95, metalness: 0.0 })
+);
+ground.rotation.x = -Math.PI / 2;
+ground.receiveShadow = true;
+scene.add(ground);
+
+// Path strip under the bike
+const path = new THREE.Mesh(
+  new THREE.PlaneGeometry(30, 2.2),
+  new THREE.MeshStandardMaterial({ color: 0xc9b48a, roughness: 1.0 })
+);
+path.rotation.x = -Math.PI / 2;
+path.position.y = 0.01;
+path.receiveShadow = true;
+scene.add(path);
+
+// Bushes
+function addBush(x, z, s) {
+  const g = new THREE.Group();
+  const mat = new THREE.MeshStandardMaterial({ color: 0x3a7d3a, roughness: 0.9 });
+  const geos = [new THREE.SphereGeometry(0.4, 8, 8), new THREE.SphereGeometry(0.32, 8, 8), new THREE.SphereGeometry(0.42, 8, 8)];
+  const offs = [[0, 0.3, 0], [0.45, 0.22, 0.28], [-0.38, 0.26, -0.32]];
+  for (let i = 0; i < 3; i++) {
+    const m = new THREE.Mesh(geos[i], mat);
+    m.position.set(...offs[i]);
+    m.castShadow = true; m.receiveShadow = true;
+    g.add(m);
+  }
+  g.position.set(x, 0, z);
+  g.scale.setScalar(s);
+  scene.add(g);
+}
+addBush(4.5, 3.2, 0.9);
+addBush(-3.5, 4.2, 1.0);
+addBush(5.5, -4.0, 0.85);
+addBush(-5.0, -3.2, 0.75);
+addBush(2.5, -5.5, 0.7);
+addBush(-6.5, 1.5, 0.8);
+
+// Rocks
+function addRock(x, z, s) {
+  const m = new THREE.Mesh(
+    new THREE.DodecahedronGeometry(0.3, 0),
+    new THREE.MeshStandardMaterial({ color: 0x8a8a8a, roughness: 0.85 })
+  );
+  m.position.set(x, 0.15 * s, z);
+  m.scale.set(s, s * 0.7, s);
+  m.rotation.set(Math.random() * 3, Math.random() * 3, Math.random() * 3);
+  m.castShadow = true; m.receiveShadow = true;
+  scene.add(m);
+}
+addRock(3.2, -2.2, 0.9);
+addRock(-4.2, 2.4, 1.0);
+addRock(-2.2, -4.2, 0.7);
+addRock(5.2, 2.2, 0.8);
+
+// Trees
+function addTree(x, z, s) {
+  const g = new THREE.Group();
+  const trunk = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.15 * s, 0.22 * s, 1.1 * s, 7),
+    new THREE.MeshStandardMaterial({ color: 0x8B5A2B, roughness: 0.9 })
+  );
+  trunk.position.y = 0.55 * s;
+  trunk.castShadow = true; trunk.receiveShadow = true;
+  g.add(trunk);
+  const leafMat = new THREE.MeshStandardMaterial({ color: 0x2E8B57, roughness: 0.9 });
+  const leafGeo = new THREE.SphereGeometry(0.65 * s, 8, 8);
+  const l1 = new THREE.Mesh(leafGeo, leafMat); l1.position.y = 1.3 * s; l1.castShadow = true; g.add(l1);
+  const l2 = new THREE.Mesh(leafGeo, leafMat); l2.position.set(0.35 * s, 1.05 * s, 0.3 * s); l2.scale.setScalar(0.7); l2.castShadow = true; g.add(l2);
+  const l3 = new THREE.Mesh(leafGeo, leafMat); l3.position.set(-0.35 * s, 1.15 * s, -0.25 * s); l3.scale.setScalar(0.65); l3.castShadow = true; g.add(l3);
+  g.position.set(x, 0, z);
+  scene.add(g);
+}
+addTree(-9, -7, 1.3);
+addTree(8, -8, 1.1);
+addTree(-8, 9, 1.5);
+addTree(10, 6, 1.0);
+addTree(-11, 2, 1.2);
+
+// Clouds (simple spheres)
+function addCloud(x, y, z, s) {
+  const g = new THREE.Group();
+  const mat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1.0, emissive: 0x222222 });
+  const geo = new THREE.SphereGeometry(1, 8, 8);
+  const parts = [[0,0,0,1],[1.1,0.1,0.2,0.8],[-1.0,0.05,-0.1,0.75],[0.4,0.4,0.3,0.7]];
+  for (const [px,py,pz,ps] of parts) {
+    const m = new THREE.Mesh(geo, mat);
+    m.position.set(px, py, pz);
+    m.scale.setScalar(ps);
+    g.add(m);
+  }
+  g.position.set(x, y, z);
+  g.scale.setScalar(s);
+  scene.add(g);
+}
+addCloud(-8, 9, -12, 1.4);
+addCloud(10, 10, -14, 1.2);
+addCloud(0, 11, -18, 1.6);
+
+// ---------- Bicycle ----------
+const bikeGroup = new THREE.Group();
+scene.add(bikeGroup);
+
+const frameMat = new THREE.MeshStandardMaterial({ color: 0xE63946, roughness: 0.35, metalness: 0.55 });
+const tireMat = new THREE.MeshStandardMaterial({ color: 0x1a1a1a, roughness: 0.9 });
+const rimMat = new THREE.MeshStandardMaterial({ color: 0xcfcfcf, roughness: 0.25, metalness: 0.85 });
+const spokeMat = new THREE.MeshStandardMaterial({ color: 0xaaaaaa, roughness: 0.35, metalness: 0.7 });
+const seatMat = new THREE.MeshStandardMaterial({ color: 0x2a2a2a, roughness: 0.8 });
+const barMat = new THREE.MeshStandardMaterial({ color: 0x3a3a3a, roughness: 0.4, metalness: 0.6 });
+const pedalMat = new THREE.MeshStandardMaterial({ color: 0x555555, roughness: 0.6, metalness: 0.4 });
+
+const wheelRadius = 0.6;
+
+function createWheel() {
+  const wheel = new THREE.Group();
+
+  const tire = new THREE.Mesh(new THREE.TorusGeometry(wheelRadius, 0.075, 12, 32), tireMat);
+  tire.rotation.y = Math.PI / 2;
+  tire.castShadow = true; tire.receiveShadow = true;
+  wheel.add(tire);
+
+  const rim = new THREE.Mesh(new THREE.TorusGeometry(wheelRadius - 0.06, 0.035, 10, 28), rimMat);
+  rim.rotation.y = Math.PI / 2;
+  rim.castShadow = true;
+  wheel.add(rim);
+
+  const spokeCount = 10;
+  for (let i = 0; i < spokeCount; i++) {
+    const angle = (i / spokeCount) * Math.PI * 2;
+    const spoke = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, wheelRadius * 2 - 0.1, 4), spokeMat);
+    spoke.rotation.z = angle;
+    spoke.rotation.y = Math.PI / 2;
+    spoke.castShadow = true;
+    wheel.add(spoke);
+  }
+
+  const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 0.18, 10), rimMat);
+  hub.rotation.y = Math.PI / 2;
+  hub.castShadow = true;
+  wheel.add(hub);
+
+  return wheel;
+}
+
+const frontWheel = createWheel();
+frontWheel.position.set(1.2, wheelRadius, 0);
+bikeGroup.add(frontWheel);
+
+const rearWheel = createWheel();
+rearWheel.position.set(-1.2, wheelRadius, 0);
+bikeGroup.add(rearWheel);
+
+function tube(start, end, radius, mat) {
+  const dir = new THREE.Vector3().subVectors(end, start);
+  const len = dir.length();
+  const mid = new THREE.Vector3().addVectors(start, end).multiplyScalar(0.5);
+  const m = new THREE.Mesh(new THREE.CylinderGeometry(radius, radius, len, 8), mat);
+  m.position.copy(mid);
+  m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.clone().normalize());
+  m.castShadow = true; m.receiveShadow = true;
+  return m;
+}
+
+const rearAxle = new THREE.Vector3(-1.2, wheelRadius, 0);
+const frontAxle = new THREE.Vector3(1.2, wheelRadius, 0);
+const bottomBracket = new THREE.Vector3(0, 0.35, 0);
+const seatCluster = new THREE.Vector3(-0.4, 1.0, 0);
+const headTop = new THREE.Vector3(0.7, 1.1, 0);
+const headBottom = new THREE.Vector3(0.7, 0.7, 0);
+
+bikeGroup.add(tube(bottomBracket, seatCluster, 0.055, frameMat));
+bikeGroup.add(tube(bottomBracket, headBottom, 0.055, frameMat));
+bikeGroup.add(tube(seatCluster, headTop, 0.055, frameMat));
+bikeGroup.add(tube(headTop, headBottom, 0.065, frameMat));
+bikeGroup.add(tube(rearAxle, bottomBracket, 0.045, frameMat));
+bikeGroup.add(tube(rearAxle, seatCluster, 0.045, frameMat));
+bikeGroup.add(tube(headBottom, frontAxle, 0.045, frameMat));
+
+// Seat post + seat
+bikeGroup.add(tube(seatCluster, new THREE.Vector3(-0.45, 1.35, 0), 0.035, frameMat));
+const seat = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.08, 0.24), seatMat);
+seat.position.set(-0.45, 1.4, 0);
+seat.castShadow = true; seat.receiveShadow = true;
+bikeGroup.add(seat);
+
+// Handlebar
+bikeGroup.add(tube(headTop, new THREE.Vector3(0.7, 1.32, 0.12), 0.035, barMat));
+const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.028, 0.55, 8), barMat);
+bar.rotation.z = Math.PI / 2;
+bar.position.set(0.7, 1.36, 0.12);
+bar.castShadow = true;
+bikeGroup.add(bar);
+
+const gripMat = new THREE.MeshStandardMaterial({ color: 0x1a1a1a, roughness: 0.9 });
+for (const z of [-0.15, 0.39]) {
+  const grip = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.1, 8), gripMat);
+  grip.rotation.z = Math.PI / 2;
+  grip.position.set(0.7, 1.36, z);
+  grip.castShadow = true;
+  bikeGroup.add(grip);
+}
+
+// Crank group
+const crankGroup = new THREE.Group();
+crankGroup.position.copy(bottomBracket);
+bikeGroup.add(crankGroup);
+
+const crankArmMat = new THREE.MeshStandardMaterial({ color: 0xdddddd, metalness: 0.7, roughness: 0.3 });
+const crankArmGeo = new THREE.CylinderGeometry(0.032, 0.032, 0.42, 8);
+
+const rightCrank = new THREE.Mesh(crankArmGeo, crankArmMat);
+rightCrank.rotation.x = Math.PI / 2;
+rightCrank.position.set(0, 0, 0.21);
+rightCrank.castShadow = true;
+crankGroup.add(rightCrank);
+
+const leftCrank = new THREE.Mesh(crankArmGeo, crankArmMat);
+leftCrank.rotation.x = Math.PI / 2;
+leftCrank.position.set(0, 0, -0.21);
+leftCrank.castShadow = true;
+crankGroup.add(leftCrank);
+
+const pedalGeo = new THREE.BoxGeometry(0.14, 0.04, 0.22);
+const rightPedal = new THREE.Mesh(pedalGeo, pedalMat);
+rightPedal.position.set(0, 0, 0.42);
+rightPedal.castShadow = true;
+crankGroup.add(rightPedal);
+
+const leftPedal = new THREE.Mesh(pedalGeo, pedalMat);
+leftPedal.position.set(0, 0, -0.42);
+leftPedal.castShadow = true;
+crankGroup.add(leftPedal);
+
+// Chainring (visual)
+const chainring = new THREE.Mesh(
+  new THREE.TorusGeometry(0.18, 0.025, 8, 24),
+  new THREE.MeshStandardMaterial({ color: 0x999999, metalness: 0.8, roughness: 0.3 })
+);
+chainring.rotation.y = Math.PI / 2;
+chainring.position.copy(bottomBracket);
+chainring.castShadow = true;
+bikeGroup.add(chainring);
+
+// ---------- Pelican ----------
+const pelicanGroup = new THREE.Group();
+pelicanGroup.position.set(-0.45, 1.45, 0);
+scene.add(pelicanGroup);
+
+const whiteMat = new THREE.MeshStandardMaterial({ color: 0xf7f7f2, roughness: 0.65 });
+const beakMat = new THREE.MeshStandardMaterial({ color: 0xffaa22, roughness: 0.5 });
+const pouchMat = new THREE.MeshStandardMaterial({ color: 0xffbb44, roughness: 0.6 });
+const eyeMat = new THREE.MeshStandardMaterial({ color: 0x111111, roughness: 0.3 });
+const legMat = new THREE.MeshStandardMaterial({ color: 0xffaa33, roughness: 0.7 });
+const footMat = new THREE.MeshStandardMaterial({ color: 0xdd8800, roughness: 0.7 });
+
+// Body
+const body = new THREE.Mesh(new THREE.SphereGeometry(0.5, 20, 16), whiteMat);
+body.scale.set(1.0, 0.9, 0.8);
+body.position.set(0, 0.2, 0);
+body.castShadow = true; body.receiveShadow = true;
+pelicanGroup.add(body);
+
+// Neck
+const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.19, 0.6, 10), whiteMat);
+neck.position.set(0.2, 0.6, 0.08);
+neck.rotation.z = -0.3;
+neck.rotation.x = 0.15;
+neck.castShadow = true;
+pelicanGroup.add(neck);
+
+// Head
+const head = new THREE.Mesh(new THREE.SphereGeometry(0.27, 18, 14), whiteMat);
+head.position.set(0.4, 0.9, 0.18);
+head.castShadow = true;
+pelicanGroup.add(head);
+
+// Beak upper
+const upperBeak = new THREE.Mesh(new THREE.ConeGeometry(0.11, 0.62, 10), beakMat);
+upperBeak.position.set(0.68, 0.94, 0.22);
+upperBeak.rotation.z = -0.12;
+upperBeak.rotation.x = 0.28;
+upperBeak.castShadow = true;
+pelicanGroup.add(upperBeak);
+
+// Beak lower
+const lowerBeak = new THREE.Mesh(new THREE.ConeGeometry(0.085, 0.52, 10), beakMat);
+lowerBeak.position.set(0.68, 0.82, 0.22);
+lowerBeak.rotation.z = -0.12;
+lowerBeak.rotation.x = 0.28;
+lowerBeak.castShadow = true;
+pelicanGroup.add(lowerBeak);
+
+// Pouch
+const pouch = new THREE.Mesh(new THREE.SphereGeometry(0.13, 10, 8), pouchMat);
+pouch.position.set(0.62, 0.78, 0.22);
+pouch.scale.set(0.85, 0.55, 0.65);
+pouch.castShadow = true;
+pelicanGroup.add(pouch);
+
+// Eyes
+const eyeGeo = new THREE.SphereGeometry(0.045, 8, 8);
+const eyeL = new THREE.Mesh(eyeGeo, eyeMat);
+eyeL.position.set(0.5, 0.98, 0.32);
+pelicanGroup.add(eyeL);
+const eyeR = new THREE.Mesh(eyeGeo, eyeMat);
+eyeR.position.set(0.5, 0.98, 0.04);
+pelicanGroup.add(eyeR);
+
+// Wings
+const wingMat = new THREE.MeshStandardMaterial({ color: 0xeeeeee, roughness: 0.8 });
+const wingGeo = new THREE.BoxGeometry(0.55, 0.09, 0.28);
+const wingL = new THREE.Mesh(wingGeo, wingMat);
+wingL.position.set(0.18, 0.28, -0.34);
+wingL.rotation.z = -0.35;
+wingL.rotation.x = 0.25;
+wingL.castShadow = true;
+pelicanGroup.add(wingL);
+const wingR = new THREE.Mesh(wingGeo, wingMat);
+wingR.position.set(0.18, 0.28, 0.34);
+wingR.rotation.z = -0.35;
+wingR.rotation.x = -0.25;
+wingR.castShadow = true;
+pelicanGroup.add(wingR);
+
+// Tail
+const tail = new THREE.Mesh(new THREE.ConeGeometry(0.18, 0.3, 8), whiteMat);
+tail.position.set(-0.58, 0.12, 0);
+tail.rotation.z = 0.6;
+tail.castShadow = true;
+pelicanGroup.add(tail);
+
+// Legs (world-space, updated each frame)
+const thighGeo = new THREE.CylinderGeometry(0.075, 0.075, 0.4, 8);
+const shinGeo = new THREE.CylinderGeometry(0.055, 0.055, 0.4, 8);
+const footGeo = new THREE.BoxGeometry(0.14, 0.05, 0.2);
+
+const leftThigh = new THREE.Mesh(thighGeo, legMat);
+leftThigh.castShadow = true; scene.add(leftThigh);
+const leftShin = new THREE.Mesh(shinGeo, legMat);
+leftShin.castShadow = true; scene.add(leftShin);
+const leftFoot = new THREE.Mesh(footGeo, footMat);
+leftFoot.castShadow = true; scene.add(leftFoot);
+
+const rightThigh = new THREE.Mesh(thighGeo, legMat);
+rightThigh.castShadow = true; scene.add(rightThigh);
+const rightShin = new THREE.Mesh(shinGeo, legMat);
+rightShin.castShadow = true; scene.add(rightShin);
+const rightFoot = new THREE.Mesh(footGeo, footMat);
+rightFoot.castShadow = true; scene.add(rightFoot);
+
+// Hip offsets in pelican local space
+const leftHipOffset = new THREE.Vector3(-0.05, 0.0, -0.22);
+const rightHipOffset = new THREE.Vector3(-0.05, 0.0, 0.22);
+
+const thighLen = 0.4;
+const shinLen = 0.4;
+
+// ---------- Animation ----------
+const clock = new THREE.Clock();
+const crankSpeed = 2.2; // rad/s
+
+function updateLimb(mesh, start, end, baseLen) {
+  const dir = new THREE.Vector3().subVectors(end, start);
+  const len = dir.length();
+  mesh.position.copy(start).add(end).multiplyScalar(0.5);
+  mesh.scale.set(1, Math.max(len / baseLen, 0.001), 1);
+  mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.clone().normalize());
+}
+
+function solveIK(hip, foot, thighL, shinL, kneeHint) {
+  const toFoot = new THREE.Vector3().subVectors(foot, hip);
+  let dist = toFoot.length();
+  const maxDist = thighL + shinL - 0.002;
+  const minDist = Math.abs(thighL - shinL) + 0.002;
+  dist = Math.min(Math.max(dist, minDist), maxDist);
+
+  const cosHip = (thighL * thighL + dist * dist - shinL * shinL) / (2 * thighL * dist);
+  const angleHip = Math.acos(Math.max(-1, Math.min(1, cosHip)));
+
+  const dirToFoot = toFoot.clone().normalize();
+
+  // Perpendicular axis for knee bend
+  let perp = new THREE.Vector3().crossVectors(dirToFoot, kneeHint);
+  if (perp.lengthSq() < 1e-4) {
+    perp = new THREE.Vector3().crossVectors(dirToFoot, new THREE.Vector3(0, 1, 0));
+  }
+  perp.normalize();
+
+  const thighDir = dirToFoot.clone().applyAxisAngle(perp, angleHip);
+  const knee = new THREE.Vector3().copy(hip).addScaledVector(thighDir, thighL);
+  return knee;
+}
+
+function animate() {
+  requestAnimationFrame(animate);
+
+  const dt = Math.min(clock.getDelta(), 0.05);
+  const t = clock.elapsedTime;
+
+  // Pedal phase drives everything
+  const phase = t * crankSpeed;
+  crankGroup.rotation.x = phase;
+
+  // Wheels rotate consistently with pedal phase
+  const wheelAngle = phase * 1.5;
+  frontWheel.rotation.x = wheelAngle;
+  rearWheel.rotation.x = wheelAngle;
+
+  // Body bob & sway
+  pelicanGroup.position.y = 1.45 + Math.sin(phase * 2) * 0.018;
+  pelicanGroup.rotation.z = Math.sin(phase * 2) * 0.02;
+  pelicanGroup.rotation.x = Math.sin(phase) * 0.01;
+
+  // Update world matrices before sampling pedal positions
+  bikeGroup.updateMatrixWorld(true);
+  pelicanGroup.updateMatrixWorld(true);
+
+  // Pedal world positions
+  const rightPedalPos = new THREE.Vector3();
+  rightPedal.getWorldPosition(rightPedalPos);
+  rightPedalPos.y += 0.04;
+
+  const leftPedalPos = new THREE.Vector3();
+  leftPedal.getWorldPosition(leftPedalPos);
+  leftPedalPos.y += 0.04;
+
+  // Hip world positions
+  const leftHipPos = new THREE.Vector3().copy(leftHipOffset).applyMatrix4(pelicanGroup.matrixWorld);
+  const rightHipPos = new THREE.Vector3().copy(rightHipOffset).applyMatrix4(pelicanGroup.matrixWorld);
+
+  // Knee hints (forward + slightly outward)
+  const kneeHintL = new THREE.Vector3(1, 0.4, -0.3).normalize();
+  const kneeHintR = new THREE.Vector3(1, 0.4, 0.3).normalize();
+
+  const leftKnee = solveIK(leftHipPos, leftPedalPos, thighLen, shinLen, kneeHintL);
+  const rightKnee = solveIK(rightHipPos, rightPedalPos, thighLen, shinLen, kneeHintR);
+
+  // Update leg meshes
+  updateLimb(leftThigh, leftHipPos, leftKnee, 0.4);
+  updateLimb(leftShin, leftKnee, leftPedalPos, 0.4);
+  updateLimb(rightThigh, rightHipPos, rightKnee, 0.4);
+  updateLimb(rightShin, rightKnee, rightPedalPos, 0.4);
+
+  // Feet at pedals, flat
+  leftFoot.position.copy(leftPedalPos);
+  leftFoot.rotation.set(0, 0, 0);
+  rightFoot.position.copy(rightPedalPos);
+  rightFoot.rotation.set(0, 0, 0);
+
+  controls.update();
+  renderer.render(scene, camera);
+}
+
+animate();
+
+// ---------- Resize ----------
+window.addEventListener('resize', () => {
+  camera.aspect = window.innerWidth / window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight);
+});
+</script>
+</body>
+</html>

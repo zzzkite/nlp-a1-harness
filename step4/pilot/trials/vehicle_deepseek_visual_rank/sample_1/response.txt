@@ -1,0 +1,500 @@
+Here is a runnable HTML file that creates an interactive Three.js scene featuring a procedurally built pelican riding a skateboard.
+```html
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Pelican on a Skateboard - Three.js</title>
+  <style>
+    body {
+      margin: 0;
+      overflow: hidden;
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+    }
+    #info {
+      position: absolute;
+      top: 20px;
+      left: 20px;
+      color: white;
+      background: rgba(0,0,0,0.6);
+      padding: 8px 16px;
+      border-radius: 20px;
+      pointer-events: none;
+      font-size: 14px;
+      backdrop-filter: blur(5px);
+      z-index: 100;
+    }
+  </style>
+</head>
+<body>
+  <div id="info">🚴 Pelican Skater — drag to orbit | scroll to zoom</div>
+
+  <!-- Import Three.js and OrbitControls from CDN -->
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://unpkg.com/three@0.128.0/build/three.module.js",
+        "three/addons/": "https://unpkg.com/three@0.128.0/examples/jsm/"
+      }
+    }
+  </script>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+    // --- Setup Scene, Camera, Renderer ---
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0xaaccff); // Sky blue
+    scene.fog = new THREE.Fog(0xaaccff, 10, 30);
+
+    const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 1000);
+    camera.position.set(5, 4, 8);
+    camera.lookAt(0, 1.5, 0);
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.setPixelRatio(window.devicePixelRatio);
+    document.body.appendChild(renderer.domElement);
+
+    // --- Controls ---
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.target.set(0, 1.5, 0);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.05;
+    controls.autoRotate = false;
+    controls.enableZoom = true;
+    controls.maxPolarAngle = Math.PI / 2.2;
+
+    // --- Lights ---
+    // Ambient
+    const ambientLight = new THREE.AmbientLight(0x404060);
+    scene.add(ambientLight);
+
+    // Main directional light (sun)
+    const sunLight = new THREE.DirectionalLight(0xfff5e6, 1.2);
+    sunLight.position.set(5, 10, 7);
+    sunLight.castShadow = true;
+    sunLight.receiveShadow = true;
+    sunLight.shadow.mapSize.width = 1024;
+    sunLight.shadow.mapSize.height = 1024;
+    const d = 15;
+    sunLight.shadow.camera.left = -d;
+    sunLight.shadow.camera.right = d;
+    sunLight.shadow.camera.top = d;
+    sunLight.shadow.camera.bottom = -d;
+    sunLight.shadow.camera.near = 1;
+    sunLight.shadow.camera.far = 25;
+    scene.add(sunLight);
+
+    // Fill light
+    const fillLight = new THREE.PointLight(0xccddff, 0.6);
+    fillLight.position.set(-3, 4, 5);
+    scene.add(fillLight);
+
+    // Back rim light
+    const rimLight = new THREE.PointLight(0xffeedd, 0.4);
+    rimLight.position.set(-2, 3, -6);
+    scene.add(rimLight);
+
+    // --- Ground / Environment ---
+    // A large circular ground with a subtle grid texture (procedural)
+    const groundGeometry = new THREE.CircleGeometry(20, 64);
+    const groundMaterial = new THREE.MeshStandardMaterial({
+      color: 0x8a9a7a,
+      roughness: 0.8,
+      metalness: 0.1
+    });
+    const ground = new THREE.Mesh(groundGeometry, groundMaterial);
+    ground.rotation.x = -Math.PI / 2;
+    ground.position.y = -0.01;
+    ground.receiveShadow = true;
+    scene.add(ground);
+
+    // Add a subtle grid helper for visual reference (procedural, not a texture)
+    const gridHelper = new THREE.GridHelper(40, 40, 0x6a7a5a, 0x6a7a5a);
+    gridHelper.position.y = 0;
+    gridHelper.material.opacity = 0.25;
+    gridHelper.material.transparent = true;
+    scene.add(gridHelper);
+
+    // Some decorative simple "trees" or pillars in the distance? Not necessary, but add a few floating clouds? 
+    // Instead, let's add a few simple boxes as distant scenery to give depth.
+    for (let i = 0; i < 12; i++) {
+      const angle = (i / 12) * Math.PI * 2;
+      const radius = 12 + Math.random() * 6;
+      const x = Math.cos(angle) * radius;
+      const z = Math.sin(angle) * radius;
+      const h = 1.5 + Math.random() * 2;
+      const boxGeo = new THREE.BoxGeometry(0.8, h, 0.8);
+      const boxMat = new THREE.MeshStandardMaterial({ color: 0x7a8a6a, roughness: 0.9 });
+      const box = new THREE.Mesh(boxGeo, boxMat);
+      box.position.set(x, h/2, z);
+      box.castShadow = true;
+      box.receiveShadow = true;
+      scene.add(box);
+    }
+
+    // --- Pelican and Skateboard Group ---
+    // We'll create a group for the entire pelican + skateboard so we can move them together.
+    const skaterGroup = new THREE.Group();
+    scene.add(skaterGroup);
+
+    // --- Skateboard Construction ---
+    const skateboard = new THREE.Group();
+
+    // Deck (wooden board with kicktail)
+    const deckMaterial = new THREE.MeshStandardMaterial({ color: 0x8b5a2b, roughness: 0.7 });
+    const deckGeo = new THREE.BoxGeometry(1.6, 0.08, 0.5);
+    const deck = new THREE.Mesh(deckGeo, deckMaterial);
+    deck.position.y = 0.06;
+    deck.castShadow = true;
+    deck.receiveShadow = true;
+    skateboard.add(deck);
+
+    // Kicktail front (small box angled up)
+    const kicktailGeo = new THREE.BoxGeometry(0.3, 0.08, 0.5);
+    const kicktailMat = new THREE.MeshStandardMaterial({ color: 0x7a4a1a, roughness: 0.7 });
+    const kicktailFront = new THREE.Mesh(kicktailGeo, kicktailMat);
+    kicktailFront.position.set(0.8, 0.12, 0);
+    kicktailFront.rotation.z = -0.4;
+    kicktailFront.castShadow = true;
+    kicktailFront.receiveShadow = true;
+    skateboard.add(kicktailFront);
+
+    // Kicktail back
+    const kicktailBack = new THREE.Mesh(kicktailGeo, kicktailMat);
+    kicktailBack.position.set(-0.8, 0.12, 0);
+    kicktailBack.rotation.z = 0.4;
+    kicktailBack.castShadow = true;
+    kicktailBack.receiveShadow = true;
+    skateboard.add(kicktailBack);
+
+    // Trucks
+    const truckMaterial = new THREE.MeshStandardMaterial({ color: 0xcccccc, metalness: 0.8, roughness: 0.3 });
+    const truckGeo = new THREE.BoxGeometry(0.15, 0.1, 0.4);
+    const truckFront = new THREE.Mesh(truckGeo, truckMaterial);
+    truckFront.position.set(0.5, -0.02, 0);
+    truckFront.castShadow = true;
+    skateboard.add(truckFront);
+
+    const truckBack = new THREE.Mesh(truckGeo, truckMaterial);
+    truckBack.position.set(-0.5, -0.02, 0);
+    truckBack.castShadow = true;
+    skateboard.add(truckBack);
+
+    // Wheels (four cylinders rotated to face sideways)
+    const wheelMaterial = new THREE.MeshStandardMaterial({ color: 0x222222, roughness: 0.4, metalness: 0.1 });
+    const wheelGeo = new THREE.CylinderGeometry(0.12, 0.12, 0.12, 16);
+    wheelGeo.rotateX(Math.PI / 2); // make cylinder axis along Z? Actually we want axis along X? 
+    // For wheels to roll along X axis, the cylinder's axis should be along Z? 
+    // Standard: Cylinder axis is Y. To make it a wheel rolling along X, we want axis along Z? 
+    // Wait: a wheel rolling along X should rotate around Z axis? 
+    // Actually: If wheel rolls along X, its axle is along Z. So cylinder axis should be Z.
+    // Cylinder default axis is Y. So rotate X by 90deg makes axis Z. That's correct.
+    // So we rotate the geometry once, then position.
+    
+    // We need four wheels: front left, front right, back left, back right.
+    const wheelPositions = [
+      { x: 0.5, z: 0.25 }, // front right
+      { x: 0.5, z: -0.25 }, // front left
+      { x: -0.5, z: 0.25 }, // back right
+      { x: -0.5, z: -0.25 } // back left
+    ];
+
+    const wheels = [];
+    wheelPositions.forEach(pos => {
+      const wheel = new THREE.Mesh(wheelGeo, wheelMaterial);
+      wheel.position.set(pos.x, -0.06, pos.z);
+      wheel.castShadow = true;
+      wheel.receiveShadow = true;
+      skateboard.add(wheel);
+      wheels.push(wheel);
+    });
+
+    // Add skateboard to skater group
+    skaterGroup.add(skateboard);
+
+    // --- Pelican Construction ---
+    const pelican = new THREE.Group();
+    pelican.position.y = 0.08 + 0.12 + 0.15; // above deck
+
+    // Body (ellipsoid)
+    const bodyGeo = new THREE.SphereGeometry(0.5, 16, 16);
+    const bodyMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.6 });
+    const body = new THREE.Mesh(bodyGeo, bodyMat);
+    body.scale.set(0.9, 0.8, 0.7);
+    body.position.y = 0.45;
+    body.castShadow = true;
+    body.receiveShadow = true;
+    pelican.add(body);
+
+    // Neck (curved using cylinders or a torus knot? Let's use a couple of spheres/cylinders)
+    const neckMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.7 });
+    
+    // Lower neck
+    const neck1Geo = new THREE.CylinderGeometry(0.18, 0.22, 0.4, 8);
+    const neck1 = new THREE.Mesh(neck1Geo, neckMat);
+    neck1.position.set(0.3, 0.75, 0.1);
+    neck1.rotation.z = -0.3;
+    neck1.rotation.x = 0.2;
+    neck1.castShadow = true;
+    neck1.receiveShadow = true;
+    pelican.add(neck1);
+
+    // Upper neck
+    const neck2Geo = new THREE.CylinderGeometry(0.15, 0.18, 0.4, 8);
+    const neck2 = new THREE.Mesh(neck2Geo, neckMat);
+    neck2.position.set(0.55, 1.05, 0.2);
+    neck2.rotation.z = -0.5;
+    neck2.rotation.x = 0.3;
+    neck2.castShadow = true;
+    neck2.receiveShadow = true;
+    pelican.add(neck2);
+
+    // Head (sphere)
+    const headGeo = new THREE.SphereGeometry(0.25, 16, 16);
+    const headMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.6 });
+    const head = new THREE.Mesh(headGeo, headMat);
+    head.position.set(0.75, 1.25, 0.3);
+    head.castShadow = true;
+    head.receiveShadow = true;
+    pelican.add(head);
+
+    // Beak (large pelican beak - two parts: upper and lower, plus pouch)
+    // Upper beak
+    const upperBeakGeo = new THREE.ConeGeometry(0.15, 0.7, 8);
+    const upperBeakMat = new THREE.MeshStandardMaterial({ color: 0xffaa33, roughness: 0.5 });
+    const upperBeak = new THREE.Mesh(upperBeakGeo, upperBeakMat);
+    upperBeak.rotation.x = Math.PI / 2;
+    upperBeak.rotation.z = 0.2;
+    upperBeak.position.set(0.95, 1.3, 0.45);
+    upperBeak.scale.set(0.8, 0.6, 0.8);
+    upperBeak.castShadow = true;
+    upperBeak.receiveShadow = true;
+    pelican.add(upperBeak);
+
+    // Lower beak / pouch (a squashed sphere)
+    const pouchGeo = new THREE.SphereGeometry(0.2, 8, 8);
+    const pouchMat = new THREE.MeshStandardMaterial({ color: 0xffbb55, roughness: 0.6 });
+    const pouch = new THREE.Mesh(pouchGeo, pouchMat);
+    pouch.scale.set(1.2, 0.5, 0.9);
+    pouch.position.set(0.95, 1.17, 0.45);
+    pouch.castShadow = true;
+    pouch.receiveShadow = true;
+    pelican.add(pouch);
+
+    // Eye (black sphere)
+    const eyeGeo = new THREE.SphereGeometry(0.06, 8, 8);
+    const eyeMat = new THREE.MeshStandardMaterial({ color: 0x000000 });
+    const eye = new THREE.Mesh(eyeGeo, eyeMat);
+    eye.position.set(0.85, 1.35, 0.5);
+    eye.castShadow = true;
+    pelican.add(eye);
+
+    // White eye ring (small white sphere around eye? just for detail)
+    const eyeRingGeo = new THREE.SphereGeometry(0.08, 8, 8);
+    const eyeRingMat = new THREE.MeshStandardMaterial({ color: 0xffffff });
+    const eyeRing = new THREE.Mesh(eyeRingGeo, eyeRingMat);
+    eyeRing.scale.set(0.6, 0.6, 0.3);
+    eyeRing.position.set(0.85, 1.35, 0.48);
+    eyeRing.castShadow = true;
+    pelican.add(eyeRing);
+    // Re-add eye on top of ring
+    pelican.add(eye); // ensure eye is on top
+
+    // Wings (flattened spheres or boxes) - we'll make them slightly animated later
+    const wingLeftGeo = new THREE.SphereGeometry(0.4, 8, 8);
+    const wingMat = new THREE.MeshStandardMaterial({ color: 0xeeeeee, roughness: 0.7 });
+    const wingLeft = new THREE.Mesh(wingLeftGeo, wingMat);
+    wingLeft.scale.set(0.3, 0.6, 0.9);
+    wingLeft.position.set(-0.1, 0.55, -0.45);
+    wingLeft.rotation.z = 0.3;
+    wingLeft.rotation.x = 0.4;
+    wingLeft.castShadow = true;
+    wingLeft.receiveShadow = true;
+    pelican.add(wingLeft);
+
+    const wingRight = new THREE.Mesh(wingLeftGeo, wingMat);
+    wingRight.scale.set(0.3, 0.6, 0.9);
+    wingRight.position.set(-0.1, 0.55, 0.45);
+    wingRight.rotation.z = 0.3;
+    wingRight.rotation.x = -0.4;
+    wingRight.castShadow = true;
+    wingRight.receiveShadow = true;
+    pelican.add(wingRight);
+
+    // Legs (two groups for animation) - we'll build them as separate groups so we can animate
+    // Left leg group
+    const legLeft = new THREE.Group();
+    // Thigh/upper leg (cylinder)
+    const legMat = new THREE.MeshStandardMaterial({ color: 0xffaa33, roughness: 0.6 });
+    const upperLegGeo = new THREE.CylinderGeometry(0.08, 0.09, 0.4, 6);
+    const upperLegLeft = new THREE.Mesh(upperLegGeo, legMat);
+    upperLegLeft.position.y = -0.2;
+    upperLegLeft.castShadow = true;
+    upperLegLeft.receiveShadow = true;
+    legLeft.add(upperLegLeft);
+    // Lower leg / foot (we'll just use a small box as foot)
+    const footGeo = new THREE.BoxGeometry(0.2, 0.08, 0.3);
+    const footMat = new THREE.MeshStandardMaterial({ color: 0xffaa33 });
+    const footLeft = new THREE.Mesh(footGeo, footMat);
+    footLeft.position.set(0.1, -0.4, 0);
+    footLeft.castShadow = true;
+    footLeft.receiveShadow = true;
+    legLeft.add(footLeft);
+    legLeft.position.set(0.2, 0.2, -0.25); // position on body
+    pelican.add(legLeft);
+
+    // Right leg group
+    const legRight = new THREE.Group();
+    const upperLegRight = new THREE.Mesh(upperLegGeo, legMat);
+    upperLegRight.position.y = -0.2;
+    upperLegRight.castShadow = true;
+    upperLegRight.receiveShadow = true;
+    legRight.add(upperLegRight);
+    const footRight = new THREE.Mesh(footGeo, footMat);
+    footRight.position.set(0.1, -0.4, 0);
+    footRight.castShadow = true;
+    footRight.receiveShadow = true;
+    legRight.add(footRight);
+    legRight.position.set(0.2, 0.2, 0.25);
+    pelican.add(legRight);
+
+    // Add pelican to skaterGroup
+    skaterGroup.add(pelican);
+
+    // Adjust the skaterGroup position to be on the ground
+    skaterGroup.position.y = 0.12; // wheels touch ground at y=0 (wheel center is at -0.06, radius 0.12, so bottom is -0.18? Wait let's recalc)
+    // Actually wheel center is at y = -0.06 relative to skateboard, and skateboard is at y=0 in group. 
+    // Wheel bottom would be -0.06 - 0.12 = -0.18. So skaterGroup should be at y=0.18 to put wheels on ground.
+    // But we also have deck at y=0.06, so group at y=0.18 means deck at 0.24, wheels at 0.12? Let's recalc precisely.
+    // Let's recompute: skateboard group is at y=0 within skaterGroup. Wheels are at y=-0.06 within skateboard. Wheel radius 0.12, so bottom is -0.06 -0.12 = -0.18.
+    // To have wheel bottom at y=0 (ground), skaterGroup.position.y = 0.18.
+    // But we already set skaterGroup.position.y = 0.12. Let's fix that.
+    skaterGroup.position.y = 0.18;
+
+    // Also adjust pelican position within group to sit on board properly.
+    // Pelican group is at y=0.08+0.12+0.15 = 0.35, but we want body to be above deck.
+    // Deck top is at y = 0.06 (deck center) + 0.04 = 0.1. So pelican feet should be around 0.1.
+    // We'll just tweak pelican position.
+    pelican.position.y = 0.2; // relative to skaterGroup. So total y = 0.18+0.2 = 0.38, body center at 0.38+0.45=0.83. Looks fine.
+
+    // --- Animation Variables ---
+    let clock = new THREE.Clock();
+
+    // We'll animate the push-off: legs move back and forth, body bobs, wheels rotate.
+    // We'll also move the skaterGroup slightly forward and backward to simulate pushing? 
+    // Actually we want a continuous "riding" motion. We'll have a push cycle.
+    // For consistent wheel rotation with movement, we'll move the whole skaterGroup along X and rotate wheels accordingly.
+    // But to keep it centered in view, we'll oscillate the position and rotate wheels based on velocity.
+
+    // Let's create a state for animation
+    const state = {
+      pushPhase: 0,
+      wheelRotation: 0,
+      boardX: 0,
+      boardVelocity: 0
+    };
+
+    // --- Animation Loop ---
+    function animate() {
+      const delta = clock.getDelta();
+      const elapsedTime = performance.now() * 0.001; // seconds
+
+      // --- Pelican push-off animation ---
+      // Use a sine wave for leg motion: push back and forth
+      // We want the legs to alternate? Actually for pushing on a skateboard, one leg pushes while the other stays on board.
+      // We'll simulate a mellow push: right leg pushes back (rotates) while left leg stays, then switch.
+      // Use sin with offset.
+      
+      const pushCycle = Math.sin(elapsedTime * 4) * 0.5 + 0.5; // 0 to 1
+      // Right leg pushes when pushCycle > 0.5, left leg pushes otherwise? 
+      // Actually we want a continuous push: right leg extends down and back, then returns.
+      // Let's use a sine wave for each leg with phase difference.
+      
+      const legRightAngle = Math.sin(elapsedTime * 6) * 0.4; // radians
+      const legLeftAngle = Math.sin(elapsedTime * 6 + Math.PI) * 0.4; // opposite phase
+      
+      // Apply rotation to leg groups (rotate around X axis to swing forward/back)
+      // But we need to rotate at the hip. Since leg group's origin is at hip, rotating around X will swing leg forward/back.
+      legRight.rotation.x = legRightAngle;
+      legLeft.rotation.x = legLeftAngle;
+      
+      // Also add a little body bob and lean
+      pelican.position.y = 0.2 + Math.abs(Math.sin(elapsedTime * 6)) * 0.05;
+      pelican.rotation.z = Math.sin(elapsedTime * 3) * 0.05; // slight lean side to side
+      
+      // Wing flap slight
+      wingLeft.rotation.z = 0.3 + Math.sin(elapsedTime * 5) * 0.1;
+      wingRight.rotation.z = 0.3 + Math.sin(elapsedTime * 5 + Math.PI) * 0.1;
+      
+      // --- Wheel rotation and board movement ---
+      // We want the board to move back and forth smoothly to simulate riding.
+      // Use a sine wave for position, and rotate wheels based on velocity.
+      const moveSpeed = 0.8; // amplitude of movement
+      const moveFreq = 0.8; // frequency
+      
+      // Compute position: x = sin(t * freq) * amplitude
+      const newBoardX = Math.sin(elapsedTime * moveFreq) * moveSpeed;
+      
+      // Compute velocity (derivative): v = cos(t * freq) * amplitude * freq
+      const velocity = Math.cos(elapsedTime * moveFreq) * moveSpeed * moveFreq;
+      
+      // Update wheel rotation based on velocity (wheel radius = 0.12)
+      // Angular velocity = linear velocity / radius
+      if (Math.abs(velocity) > 0.001) {
+        // Rotate wheels around Z axis (since they are cylinders with axis Z after rotation)
+        // Actually we rotated the geometry so that the cylinder's axis is Z. So rotating around Z makes them spin.
+        // Wait: if cylinder axis is Z, then rotating around Z spins them like a wheel? 
+        // No: if axis is Z, then to roll along X, we need to rotate around Z? 
+        // Let's think: A wheel with axle along Z. To roll along X, the wheel rotates around Z. Yes.
+        // So we rotate wheels around Z.
+        const wheelRotationDelta = velocity * delta / 0.12; // delta angle = (v * dt) / r
+        wheels.forEach(wheel => {
+          wheel.rotation.z += wheelRotationDelta;
+        });
+      }
+      
+      // Also rotate the whole skaterGroup to face direction of movement? 
+      // We'll just move it along X.
+      skaterGroup.position.x = newBoardX;
+      
+      // Slight tilt of the skateboard when moving? 
+      skateboard.rotation.z = -velocity * 0.05; // lean into movement
+      
+      // Update controls
+      controls.update();
+      
+      // Render
+      renderer.render(scene, camera);
+      requestAnimationFrame(animate);
+    }
+
+    // Start animation
+    animate();
+
+    // --- Handle Window Resize ---
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    // Add a little extra detail: some floating particles or sparkles? Not necessary.
+    // But we can add a simple shadow catcher plane? Already have ground.
+
+  </script>
+</body>
+</html>
+```
+### Pelican Skater: Animation & Interaction
+
+The scene brings the pelican and skateboard to life with coordinated motion and responsive controls.
+
+*   **Procedural Construction:** Every element—from the pelican's body, beak, and wings to the skateboard's deck, trucks, and wheels—is built using basic 3D shapes like spheres, cylinders, and boxes. No external models are used.
+*   **Coordinated Animation:** The pelican's legs swing back and forth in a push-off motion, the body bobs and leans, and the wings flap slightly. The skateboard's wheels rotate at a speed matching the board's back-and-forth movement, creating a consistent riding illusion.
+*   **Interactive Viewing:** You can click and drag to orbit the camera around the scene and use the scroll wheel to zoom in and out, allowing you to inspect the pelican and skateboard from any angle.

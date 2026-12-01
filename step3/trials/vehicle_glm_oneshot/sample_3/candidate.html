@@ -1,0 +1,547 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Skateboarding Pelican - Zai Showcase</title>
+    <style>
+        :root {
+            --primary: #ff4757;
+            --secondary: #2ed573;
+            --dark: #1e272e;
+            --glass: rgba(255, 255, 255, 0.1);
+        }
+
+        body {
+            margin: 0;
+            overflow: hidden;
+            background-color: var(--dark);
+            font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+            user-select: none;
+        }
+
+        #canvas-container {
+            width: 100vw;
+            height: 100vh;
+            display: block;
+        }
+
+        /* UI Overlay */
+        #ui-layer {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            padding: 2rem;
+            box-sizing: border-box;
+            background: radial-gradient(circle at center, transparent 0%, rgba(0,0,0,0.4) 100%);
+        }
+
+        header {
+            text-align: left;
+            pointer-events: auto;
+        }
+
+        h1 {
+            color: white;
+            margin: 0;
+            font-size: 2.5rem;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+            text-shadow: 0 4px 10px rgba(0,0,0,0.5);
+        }
+
+        p.subtitle {
+            color: rgba(255,255,255,0.8);
+            margin-top: 0.5rem;
+            font-size: 1rem;
+        }
+
+        /* Controls */
+        .controls {
+            pointer-events: auto;
+            align-self: center;
+            margin-bottom: 2rem;
+        }
+
+        button.turbo-btn {
+            background: var(--primary);
+            color: white;
+            border: none;
+            padding: 1rem 3rem;
+            font-size: 1.2rem;
+            font-weight: bold;
+            border-radius: 50px;
+            cursor: pointer;
+            box-shadow: 0 0 20px rgba(255, 71, 87, 0.4);
+            transition: all 0.2s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            outline: none;
+        }
+
+        button.turbo-btn:hover {
+            transform: scale(1.05);
+            box-shadow: 0 0 30px rgba(255, 71, 87, 0.6);
+        }
+
+        button.turbo-btn:active {
+            transform: scale(0.95);
+        }
+
+        button.turbo-btn.active {
+            background: var(--secondary);
+            box-shadow: 0 0 30px rgba(46, 213, 115, 0.6);
+        }
+
+        /* Loading Overlay */
+        #loader {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: var(--dark);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            z-index: 999;
+            transition: opacity 0.5s ease;
+        }
+        .spinner {
+            width: 50px;
+            height: 50px;
+            border: 5px solid rgba(255,255,255,0.1);
+            border-top-color: var(--primary);
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+        }
+
+        @keyframes spin { to { transform: rotate(360deg); } }
+    </style>
+    <!-- Three.js CDN -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <!-- OrbitControls CDN -->
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+</head>
+<body>
+
+    <!-- Loading Screen -->
+    <div id="loader"><div class="spinner"></div></div>
+
+    <!-- UI Layer -->
+    <div id="ui-layer">
+        <header>
+            <h1>Pelican Express</h1>
+            <p class="subtitle">Procedural 3D Animation • Interactive Scene</p>
+        </header>
+
+        <div class="controls">
+            <button id="turboBtn" class="turbo-btn">Engage Turbo</button>
+        </div>
+    </div>
+
+    <!-- 3D Container -->
+    <div id="canvas-container"></div>
+
+    <script>
+        /**
+         * Zai's High-Performance 3D Scene
+         * Features: Procedural Geometry, Custom Shaders/Textures, Physics-like Animation
+         */
+
+        // --- Configuration ---
+        const CONFIG = {
+            baseSpeed: 0.15,
+            turboSpeed: 0.8,
+            turnSpeed: 0.002,
+            colors: {
+                skyTop: 0x4b0082,
+                skyBottom: 0xff7f50,
+                ground: 0x1e272e,
+                grid: 0xff00de,
+                pelicanBody: 0xffffff,
+                pelicanBeak: 0xff8c00,
+                pelicanEye: 0x000000,
+                deck: 0xff4757,
+                wheel: 0x2f3542
+            }
+        };
+
+        // --- Global Variables ---
+        let scene, camera, renderer, controls;
+        let pelican, skateboard, floor;
+        let clock = new THREE.Clock();
+        let currentSpeed = CONFIG.baseSpeed;
+        let targetSpeed = CONFIG.baseSpeed;
+        let isTurbo = false;
+        let particles = [];
+
+        // --- Initialization ---
+        function init() {
+            // 1. Scene Setup
+            scene = new THREE.Scene();
+            scene.fog = new THREE.FogExp2(0x1e272e, 0.015);
+
+            // 2. Camera
+            camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 1000);
+            camera.position.set(0, 5, 12);
+
+            // 3. Renderer
+            renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            renderer.shadowMap.enabled = true;
+            renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+            renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+            document.getElementById('canvas-container').appendChild(renderer.domElement);
+
+            // 4. Controls
+            controls = new THREE.OrbitControls(camera, renderer.domElement);
+            controls.enableDamping = true;
+            controls.dampingFactor = 0.05;
+            controls.maxPolarAngle = Math.PI / 2 - 0.05; // Don't go below ground
+            controls.minDistance = 5;
+            controls.maxDistance = 20;
+
+            // 5. Lighting
+            setupLighting();
+
+            // 6. Build World
+            createEnvironment();
+            createPelicanAndSkateboard();
+
+            // 7. Event Listeners
+            window.addEventListener('resize', onWindowResize, false);
+            document.getElementById('turboBtn').addEventListener('mousedown', toggleTurbo);
+            document.getElementById('turboBtn').addEventListener('mouseup', toggleTurbo);
+            document.getElementById('turboBtn').addEventListener('touchstart', (e) => { e.preventDefault(); toggleTurbo(); });
+            document.getElementById('turboBtn').addEventListener('touchend', (e) => { e.preventDefault(); toggleTurbo(); });
+
+            // Remove Loader
+            setTimeout(() => {
+                document.getElementById('loader').style.opacity = '0';
+                setTimeout(() => document.getElementById('loader').remove(), 500);
+            }, 800);
+
+            // Start Loop
+            animate();
+        }
+
+        function setupLighting() {
+            const ambientLight = new THREE.AmbientLight(0xffffff, 0.6);
+            scene.add(ambientLight);
+
+            const dirLight = new THREE.DirectionalLight(0xffaa33, 1.2);
+            dirLight.position.set(10, 20, 10);
+            dirLight.castShadow = true;
+            dirLight.shadow.mapSize.width = 2048;
+            dirLight.shadow.mapSize.height = 2048;
+            dirLight.shadow.camera.near = 0.5;
+            dirLight.shadow.camera.far = 50;
+            dirLight.shadow.bias = -0.0005;
+            scene.add(dirLight);
+
+            // Backlight for rim effect
+            const spotLight = new THREE.SpotLight(0x00ffff, 1);
+            spotLight.position.set(-10, 10, -10);
+            spotLight.lookAt(0, 0, 0);
+            scene.add(spotLight);
+        }
+
+        function createEnvironment() {
+            // Moving Floor (Grid)
+            const planeGeometry = new THREE.PlaneGeometry(200, 200, 40, 40);
+            
+            // Create a custom texture for the floor using canvas
+            const canvas = document.createElement('canvas');
+            canvas.width = 512;
+            canvas.height = 512;
+            const ctx = canvas.getContext('2d');
+            
+            // Draw gradient
+            const grd = ctx.createLinearGradient(0, 0, 0, 512);
+            grd.addColorStop(0, '#1e272e');
+            grd.addColorStop(1, '#2f3542');
+            ctx.fillStyle = grd;
+            ctx.fillRect(0, 0, 512, 512);
+            
+            // Draw grid lines
+            ctx.strokeStyle = '#ff00de';
+            ctx.lineWidth = 4;
+            ctx.globalAlpha = 0.3;
+            ctx.beginPath();
+            // Vertical lines
+            for (let i = 0; i <= 512; i += 64) {
+                ctx.moveTo(i, 0);
+                ctx.lineTo(i, 512);
+            }
+            // Horizontal lines
+            for (let i = 0; i <= 512; i += 64) {
+                ctx.moveTo(0, i);
+                ctx.lineTo(512, i);
+            }
+            ctx.stroke();
+
+            const texture = new THREE.CanvasTexture(canvas);
+            texture.wrapS = THREE.RepeatWrapping;
+            texture.wrapT = THREE.RepeatWrapping;
+            texture.repeat.set(20, 20);
+
+            const planeMaterial = new THREE.MeshStandardMaterial({ 
+                map: texture,
+                roughness: 0.8,
+                metalness: 0.2
+            });
+
+            floor = new THREE.Mesh(planeGeometry, planeMaterial);
+            floor.rotation.x = -Math.PI / 2;
+            floor.receiveShadow = true;
+            scene.add(floor);
+
+            // Add some floating particles for speed sensation
+            const particleGeo = new THREE.BufferGeometry();
+            const particleCount = 200;
+            const posArray = new Float32Array(particleCount * 3);
+            
+            for(let i=0; i<particleCount * 3; i++) {
+                posArray[i] = (Math.random() - 0.5) * 100;
+            }
+            
+            particleGeo.setAttribute('position', new THREE.BufferAttribute(posArray, 3));
+            const particleMat = new THREE.PointsMaterial({
+                size: 0.2,
+                color: 0xff00de,
+                transparent: true,
+                opacity: 0.6
+            });
+            
+            const particleSystem = new THREE.Points(particleGeo, particleMat);
+            particleSystem.position.y = 2;
+            particleSystem.userData = { speed: 0.2 }; // Custom data
+            scene.add(particleSystem);
+            particles.push(particleSystem);
+        }
+
+        function createPelicanAndSkateboard() {
+            pelican = new THREE.Group();
+            
+            // --- Materials ---
+            const bodyMat = new THREE.MeshStandardMaterial({ color: CONFIG.colors.pelicanBody, roughness: 0.4 });
+            const beakMat = new THREE.MeshStandardMaterial({ color: CONFIG.colors.pelicanBeak, roughness: 0.3 });
+            const eyeMat = new THREE.MeshBasicMaterial({ color: CONFIG.colors.pelicanEye });
+            const deckMat = new THREE.MeshStandardMaterial({ color: CONFIG.colors.deck, roughness: 0.2 });
+            const metalMat = new THREE.MeshStandardMaterial({ color: 0x888888, metalness: 0.8, roughness: 0.2 });
+
+            // --- Pelican Body ---
+            // Using a capsule for the body
+            const bodyGeo = new THREE.CapsuleGeometry(0.8, 1.2, 4, 8);
+            const bodyMesh = new THREE.Mesh(bodyGeo, bodyMat);
+            bodyMesh.position.y = 1.8;
+            bodyMesh.castShadow = true;
+            pelican.add(bodyMesh);
+
+            // --- Neck ---
+            const neckGeo = new THREE.CylinderGeometry(0.25, 0.35, 1.5, 8);
+            const neckMesh = new THREE.Mesh(neckGeo, bodyMat);
+            neckMesh.position.set(0, 2.5, 0.6);
+            neckMesh.rotation.x = -0.2;
+            pelican.add(neckMesh);
+
+            // --- Head ---
+            const headGeo = new THREE.SphereGeometry(0.4, 16, 16);
+            const headMesh = new THREE.Mesh(headGeo, bodyMat);
+            headMesh.position.set(0, 3.3, 1.0);
+            pelican.add(headMesh);
+
+            // --- Eye ---
+            const eyeGeo = new THREE.SphereGeometry(0.1, 8, 8);
+            const eyeMesh = new THREE.Mesh(eyeGeo, eyeMat);
+            eyeMesh.position.set(0.2, 3.4, 1.3);
+            pelican.add(eyeMesh);
+
+            // --- Beak (Upper) ---
+            const upperBeakGeo = new THREE.ConeGeometry(0.2, 1.2, 16);
+            const upperBeakMesh = new THREE.Mesh(upperBeakGeo, beakMat);
+            upperBeakMesh.position.set(0, 3.1, 1.7);
+            upperBeakMesh.rotation.x = -Math.PI / 2;
+            upperBeakMesh.rotation.z = 0.2;
+            pelican.add(upperBeakMesh);
+
+            // --- Beak (Lower/Pouch) ---
+            const pouchGeo = new THREE.CylinderGeometry(0.2, 0.6, 1.0, 16, 1, true);
+            const pouchMesh = new THREE.Mesh(pouchGeo, beakMat);
+            pouchMesh.position.set(0, 2.8, 1.6);
+            pouchMesh.rotation.x = -Math.PI / 2;
+            pouchMesh.scale.y = 0.5; // Flatten it
+            pelican.add(pouchMesh);
+
+            // --- Wings ---
+            const wingGeo = new THREE.BoxGeometry(0.1, 0.8, 1.2);
+            
+            const leftWing = new THREE.Mesh(wingGeo, bodyMat);
+            leftWing.position.set(-0.6, 1.9, 0);
+            leftWing.castShadow = true;
+            pelican.add(leftWing);
+            pelican.userData.leftWing = leftWing;
+
+            const rightWing = new THREE.Mesh(wingGeo, bodyMat);
+            rightWing.position.set(0.6, 1.9, 0);
+            rightWing.castShadow = true;
+            pelican.add(rightWing);
+            pelican.userData.rightWing = rightWing;
+
+            // --- Legs (Pivots) ---
+            // Left Leg
+            const leftLegPivot = new THREE.Group();
+            leftLegPivot.position.set(-0.4, 1.1, 0);
+            pelican.add(leftLegPivot);
+            pelican.userData.leftLegPivot = leftLegPivot;
+
+            const legGeo = new THREE.CylinderGeometry(0.1, 0.08, 1.2, 8);
+            const leftLeg = new THREE.Mesh(legGeo, new THREE.MeshStandardMaterial({color: 0xffccaa}));
+            leftLeg.position.y = -0.6;
+            leftLegPivot.add(leftLeg);
+
+            // Right Leg
+            const rightLegPivot = new THREE.Group();
+            rightLegPivot.position.set(0.4, 1.1, 0);
+            pelican.add(rightLegPivot);
+            pelican.userData.rightLegPivot = rightLegPivot;
+
+            const rightLeg = new THREE.Mesh(legGeo, new THREE.MeshStandardMaterial({color: 0xffccaa}));
+            rightLeg.position.y = -0.6;
+            rightLegPivot.add(rightLeg);
+
+
+            // --- Skateboard Construction ---
+            skateboard = new THREE.Group();
+            skateboard.position.y = 0.8; // Sit on top of legs roughly
+            
+            // Deck
+            const deckGeo = new THREE.BoxGeometry(1.8, 0.1, 0.8);
+            const deckMesh = new THREE.Mesh(deckGeo, deckMat);
+            deckMesh.castShadow = true;
+            skateboard.add(deckMesh);
+
+            // Trucks (Visual representation)
+            const truckGeo = new THREE.BoxGeometry(0.1, 0.3, 0.6);
+            const leftTruck = new THREE.Mesh(truckGeo, metalMat);
+            leftTruck.position.set(-0.5, 0.2, 0);
+            skateboard.add(leftTruck);
+
+            const rightTruck = new THREE.Mesh(truckGeo, metalMat);
+            rightTruck.position.set(0.5, 0.2, 0);
+            skateboard.add(rightTruck);
+
+            // Wheels
+            const wheelGeo = new THREE.CylinderGeometry(0.2, 0.2, 0.3, 16);
+            const wheelMat = new THREE.MeshStandardMaterial({ color: CONFIG.colors.wheel });
+
+            const createWheel = (x) => {
+                const w = new THREE.Mesh(wheelGeo, wheelMat);
+                w.rotation.z = Math.PI / 2;
+                w.position.set(x, 0.2, 0.3);
+                w.castShadow = true;
+                skateboard.add(w);
+                return w;
+            };
+
+            skateboard.userData.wheels = [
+                createWheel(-0.7), createWheel(0.7), // Front
+                createWheel(-0.7), createWheel(0.7)  // Back
+            ];
+
+            // Attach skateboard to pelican
+            pelican.add(skateboard);
+
+            // Add to scene
+            scene.add(pelican);
+        }
+
+        // --- Logic & Animation ---
+
+        function toggleTurbo() {
+            isTurbo = !isTurbo;
+            const btn = document.getElementById('turboBtn');
+            if (isTurbo) {
+                targetSpeed = CONFIG.turboSpeed;
+                btn.classList.add('active');
+                btn.innerText = "Release";
+            } else {
+                targetSpeed = CONFIG.baseSpeed;
+                btn.classList.remove('active');
+                btn.innerText = "Engage Turbo";
+            }
+        }
+
+        function updatePhysics(deltaTime) {
+            // Smooth speed transition
+            currentSpeed += (targetSpeed - currentSpeed) * 0.1;
+
+            // 1. Move Floor Texture
+            if (floor) {
+                floor.material.map.offset.y -= currentSpeed * 0.5;
+            }
+
+            // 2. Animate Pelican
+            const time = clock.getElapsedTime();
+            const bounce = Math.sin(time * (isTurbo ? 20 : 12)) * 0.02;
+            
+            // Lean forward when fast
+            const lean = (currentSpeed - CONFIG.baseSpeed) * 0.2;
+            pelican.rotation.z = THREE.MathUtils.lerp(pelican.rotation.z, lean, 0.1);
+
+            // Bobbing
+            pelican.position.y = bounce;
+            
+            // 3. Animate Legs (Running cycle)
+            const legCycle = time * (isTurbo ? 15 : 8);
+            
+            // Left leg (back) goes down, Right leg (front) goes up
+            pelican.userData.leftLegPivot.rotation.x = Math.sin(legCycle) * 0.8;
+            pelican.userData.rightLegPivot.rotation.x = Math.sin(legCycle + Math.PI) * 0.8;
+
+            // Arms (Wings) swing opposite to legs
+            pelican.userData.leftWing.rotation.x = Math.cos(legCycle) * 0.5;
+            pelican.userData.rightWing.rotation.x = Math.cos(legCycle + Math.PI) * 0.5;
+
+            // 4. Animate Skateboard Wheels
+            // Rotate around X axis (local) because the cylinder is rotated Z
+            skateboard.userData.wheels.forEach(w => {
+                w.rotation.x -= currentSpeed * 5; 
+            });
+
+            // 5. Particle Effects (Speed lines)
+            particles.forEach(p => {
+                p.position.z += currentSpeed * 10;
+                if (p.position.z > 20) p.position.z = -20;
+            });
+        }
+
+        function animate() {
+            requestAnimationFrame(animate);
+
+            const delta = clock.getDelta();
+            
+            updatePhysics(delta);
+            controls.update();
+            renderer.render(scene, camera);
+        }
+
+        function onWindowResize() {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        }
+
+        // Start
+        init();
+
+    </script>
+</body>
+</html>

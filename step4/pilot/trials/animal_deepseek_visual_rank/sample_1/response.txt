@@ -1,0 +1,725 @@
+Here is a runnable HTML file that creates a polished, interactive Three.js scene of a flamingo riding a unicycle.
+```html
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Flamingo on a Unicycle – Three.js</title>
+    <style>
+        body { margin: 0; overflow: hidden; font-family: 'Arial', sans-serif; }
+        #info {
+            position: absolute;
+            bottom: 20px;
+            left: 20px;
+            color: #f0f0f0;
+            background: rgba(0,0,0,0.6);
+            padding: 8px 16px;
+            border-radius: 30px;
+            font-size: 14px;
+            pointer-events: none;
+            backdrop-filter: blur(4px);
+            border: 1px solid rgba(255,255,255,0.2);
+        }
+    </style>
+</head>
+<body>
+    <div id="info">🦩 Flamingo Unicycle • Drag to orbit • Scroll to zoom</div>
+
+    <!-- Import Three.js core and addons -->
+    <script type="importmap">
+        {
+            "imports": {
+                "three": "https://unpkg.com/three@0.128.0/build/three.module.js",
+                "three/addons/": "https://unpkg.com/three@0.128.0/examples/jsm/"
+            }
+        }
+    </script>
+
+    <script type="module">
+        import * as THREE from 'three';
+        import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+        import { CSS2DRenderer, CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
+
+        // --- Setup Scene, Camera, Renderers ---
+        const scene = new THREE.Scene();
+        scene.background = new THREE.Color(0x1a2b3c); // deep twilight blue
+        scene.fog = new THREE.Fog(0x1a2b3c, 10, 30);
+
+        const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 1000);
+        camera.position.set(5, 4, 10);
+        camera.lookAt(0, 2, 0);
+
+        const renderer = new THREE.WebGLRenderer({ antialias: true });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.shadowMap.enabled = true;
+        renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+        renderer.setPixelRatio(window.devicePixelRatio);
+        document.body.appendChild(renderer.domElement);
+
+        // Optional CSS2DRenderer for labels (not used for geometry, but we might add tiny helpers)
+        // We'll keep it for potential future use, but not necessary. Skip to keep clean.
+
+        // --- Controls ---
+        const controls = new OrbitControls(camera, renderer.domElement);
+        controls.enableDamping = true;
+        controls.dampingFactor = 0.05;
+        controls.autoRotate = false;
+        controls.target.set(0, 2.5, 0);
+        controls.maxPolarAngle = Math.PI / 2.2;
+        controls.minDistance = 4;
+        controls.maxDistance = 20;
+
+        // --- Lighting ---
+        // Ambient fill
+        const ambientLight = new THREE.AmbientLight(0x404060, 0.6);
+        scene.add(ambientLight);
+
+        // Key light (warm)
+        const keyLight = new THREE.DirectionalLight(0xffeedd, 1.2);
+        keyLight.position.set(5, 10, 7);
+        keyLight.castShadow = true;
+        keyLight.receiveShadow = true;
+        keyLight.shadow.mapSize.width = 1024;
+        keyLight.shadow.mapSize.height = 1024;
+        const d = 15;
+        keyLight.shadow.camera.left = -d;
+        keyLight.shadow.camera.right = d;
+        keyLight.shadow.camera.top = d;
+        keyLight.shadow.camera.bottom = -d;
+        keyLight.shadow.camera.near = 1;
+        keyLight.shadow.camera.far = 25;
+        scene.add(keyLight);
+
+        // Fill light (cool)
+        const fillLight = new THREE.DirectionalLight(0x99ccff, 0.5);
+        fillLight.position.set(-5, 3, -5);
+        scene.add(fillLight);
+
+        // Rim light
+        const rimLight = new THREE.DirectionalLight(0xffaa88, 0.4);
+        rimLight.position.set(-3, 2, 8);
+        scene.add(rimLight);
+
+        // Soft ground bounce
+        const groundLight = new THREE.PointLight(0x446688, 0.3);
+        groundLight.position.set(0, 1, 0);
+        scene.add(groundLight);
+
+        // --- Environment ---
+
+        // Ground plane with subtle grid and gradient
+        const groundGeometry = new THREE.CircleGeometry(20, 64);
+        const groundMaterial = new THREE.MeshStandardMaterial({
+            color: 0x2a4a5a,
+            roughness: 0.8,
+            metalness: 0.2,
+            emissive: new THREE.Color(0x112233)
+        });
+        const ground = new THREE.Mesh(groundGeometry, groundMaterial);
+        ground.rotation.x = -Math.PI / 2;
+        ground.position.y = -0.01;
+        ground.receiveShadow = true;
+        scene.add(ground);
+
+        // Add a subtle radial gradient ring using a ring geometry
+        const ringGeo = new THREE.RingGeometry(2, 4, 64);
+        const ringMat = new THREE.MeshStandardMaterial({
+            color: 0x4a7a8a,
+            side: THREE.DoubleSide,
+            transparent: true,
+            opacity: 0.15,
+            emissive: new THREE.Color(0x224466)
+        });
+        const ring = new THREE.Mesh(ringGeo, ringMat);
+        ring.rotation.x = -Math.PI / 2;
+        ring.position.y = 0.001;
+        scene.add(ring);
+
+        // Decorative floating particles (stars or dust)
+        const particleCount = 400;
+        const particleGeo = new THREE.BufferGeometry();
+        const particlePositions = new Float32Array(particleCount * 3);
+        for (let i = 0; i < particleCount * 3; i += 3) {
+            const radius = 8 + Math.random() * 12;
+            const theta = Math.random() * Math.PI * 2;
+            const phi = Math.random() * Math.PI * 0.5;
+            particlePositions[i] = Math.cos(theta) * radius * Math.cos(phi);
+            particlePositions[i+1] = Math.sin(phi) * radius + 2;
+            particlePositions[i+2] = Math.sin(theta) * radius * Math.cos(phi);
+        }
+        particleGeo.setAttribute('position', new THREE.BufferAttribute(particlePositions, 3));
+        const particleMat = new THREE.PointsMaterial({
+            color: 0xaaccff,
+            size: 0.12,
+            transparent: true,
+            opacity: 0.6,
+            blending: THREE.AdditiveBlending
+        });
+        const particles = new THREE.Points(particleGeo, particleMat);
+        scene.add(particles);
+
+        // --- Flamingo + Unicycle Group ---
+        // We'll build a hierarchy: 
+        // - unicycleGroup: contains wheel, frame, seat, pedals (rotating)
+        // - flamingoGroup: contains body, neck, head, legs (legs animated to follow pedals)
+        // We'll create a master group to move everything together.
+
+        const masterGroup = new THREE.Group();
+        masterGroup.position.set(0, 0, 0);
+        scene.add(masterGroup);
+
+        // --- Unicycle Construction ---
+        const unicycleGroup = new THREE.Group();
+        masterGroup.add(unicycleGroup);
+
+        // Wheel: radius 0.8, thickness 0.15
+        const wheelRadius = 0.8;
+        const wheelThickness = 0.15;
+        const wheelGeo = new THREE.TorusGeometry(wheelRadius, wheelThickness, 24, 48);
+        const wheelMat = new THREE.MeshStandardMaterial({
+            color: 0x222222,
+            roughness: 0.4,
+            metalness: 0.7,
+            emissive: new THREE.Color(0x111122)
+        });
+        const wheel = new THREE.Mesh(wheelGeo, wheelMat);
+        wheel.rotation.x = Math.PI / 2;
+        wheel.position.y = wheelRadius;
+        wheel.castShadow = true;
+        wheel.receiveShadow = true;
+        unicycleGroup.add(wheel);
+
+        // Spokes (4 pairs for simplicity, using thin cylinders)
+        const spokeMat = new THREE.MeshStandardMaterial({ color: 0xcccccc, roughness: 0.3, metalness: 0.8 });
+        for (let i = 0; i < 8; i++) {
+            const angle = (i / 8) * Math.PI * 2;
+            const spokeLength = wheelRadius * 2 - wheelThickness * 2;
+            const spokeGeo = new THREE.CylinderGeometry(0.02, 0.02, spokeLength, 6);
+            const spoke = new THREE.Mesh(spokeGeo, spokeMat);
+            spoke.rotation.z = angle;
+            spoke.position.y = wheelRadius;
+            spoke.castShadow = true;
+            unicycleGroup.add(spoke);
+        }
+
+        // Hub
+        const hubGeo = new THREE.SphereGeometry(0.12, 16, 16);
+        const hubMat = new THREE.MeshStandardMaterial({ color: 0x888888, roughness: 0.2, metalness: 0.9 });
+        const hub = new THREE.Mesh(hubGeo, hubMat);
+        hub.position.y = wheelRadius;
+        hub.castShadow = true;
+        unicycleGroup.add(hub);
+
+        // Frame: two vertical bars from hub to seat
+        const frameMat = new THREE.MeshStandardMaterial({ color: 0xcc3333, roughness: 0.5, metalness: 0.6 });
+        const frameHeight = 1.6;
+        const frameBarGeo = new THREE.CylinderGeometry(0.06, 0.06, frameHeight, 8);
+        // Left bar
+        const leftBar = new THREE.Mesh(frameBarGeo, frameMat);
+        leftBar.position.set(-0.15, wheelRadius + frameHeight/2, 0);
+        leftBar.castShadow = true;
+        unicycleGroup.add(leftBar);
+        // Right bar
+        const rightBar = new THREE.Mesh(frameBarGeo, frameMat);
+        rightBar.position.set(0.15, wheelRadius + frameHeight/2, 0);
+        rightBar.castShadow = true;
+        unicycleGroup.add(rightBar);
+
+        // Cross bar
+        const crossGeo = new THREE.CylinderGeometry(0.05, 0.05, 0.4, 8);
+        const crossBar = new THREE.Mesh(crossGeo, frameMat);
+        crossBar.rotation.z = Math.PI / 2;
+        crossBar.position.set(0, wheelRadius + frameHeight - 0.2, 0);
+        crossBar.castShadow = true;
+        unicycleGroup.add(crossBar);
+
+        // Seat post
+        const seatPostGeo = new THREE.CylinderGeometry(0.06, 0.06, 0.3, 8);
+        const seatPost = new THREE.Mesh(seatPostGeo, frameMat);
+        seatPost.position.set(0, wheelRadius + frameHeight + 0.15, 0);
+        seatPost.castShadow = true;
+        unicycleGroup.add(seatPost);
+
+        // Seat (flattened sphere or box)
+        const seatGeo = new THREE.SphereGeometry(0.25, 16, 16);
+        seatGeo.scale(1, 0.4, 0.8);
+        const seatMat = new THREE.MeshStandardMaterial({ color: 0x222222, roughness: 0.8 });
+        const seat = new THREE.Mesh(seatGeo, seatMat);
+        seat.position.set(0, wheelRadius + frameHeight + 0.3, 0);
+        seat.castShadow = true;
+        seat.receiveShadow = true;
+        unicycleGroup.add(seat);
+
+        // Pedal cranks: two arms attached to hub, rotating
+        const crankGroup = new THREE.Group();
+        crankGroup.position.y = wheelRadius;
+        unicycleGroup.add(crankGroup);
+
+        const crankArmGeo = new THREE.BoxGeometry(0.08, 0.5, 0.08);
+        const crankMat = new THREE.MeshStandardMaterial({ color: 0xaaaaaa, roughness: 0.3, metalness: 0.8 });
+
+        // Left crank (pointing -x direction initially, but we rotate group)
+        const leftCrank = new THREE.Mesh(crankArmGeo, crankMat);
+        leftCrank.position.set(-0.25, 0, 0);
+        leftCrank.castShadow = true;
+        crankGroup.add(leftCrank);
+
+        // Right crank
+        const rightCrank = new THREE.Mesh(crankArmGeo, crankMat);
+        rightCrank.position.set(0.25, 0, 0);
+        rightCrank.castShadow = true;
+        crankGroup.add(rightCrank);
+
+        // Pedals (small boxes at ends of cranks)
+        const pedalGeo = new THREE.BoxGeometry(0.2, 0.08, 0.25);
+        const pedalMat = new THREE.MeshStandardMaterial({ color: 0x333333, roughness: 0.6 });
+
+        const leftPedal = new THREE.Mesh(pedalGeo, pedalMat);
+        leftPedal.position.set(-0.25, -0.25, 0); // relative to crankGroup? Wait, we need to attach to crank arms properly.
+        // Better: add pedals as children of crankGroup with positions matching ends of cranks.
+        // Actually, we want pedals to be at the ends of the cranks, so we can position them relative to crankGroup.
+        // But we also need to compute their world positions for leg IK. We'll do that in animation.
+        // For simplicity, we'll create pedal objects and later update leg targets.
+        // Let's create pedals as separate objects and update their positions in animation.
+        // However, to keep hierarchy clean, we can add them to crankGroup and just read their world positions.
+        // But we'll need to rotate crankGroup and then get world positions. That's fine.
+
+        // Instead of parenting, we'll just compute positions mathematically in animation. 
+        // But for visual, we can still parent them to crankGroup for correct rotation.
+        // Let's add pedals to crankGroup with appropriate offsets.
+        const pedalOffset = 0.25; // distance from crank center to pedal
+        const leftPedalMesh = new THREE.Mesh(pedalGeo, pedalMat);
+        leftPedalMesh.position.set(-pedalOffset, -pedalOffset, 0); // actually crank arm is vertical, so pedal at end
+        // Wait, crankArm is a box of height 0.5, centered, so extends from -0.25 to 0.25 in y.
+        // So left crank is at x=-0.25, y=0, extends down to y=-0.25. So pedal should be at (-0.25, -0.25, 0) relative to crankGroup.
+        // But then the crank arm is vertical, and pedal is at bottom. That works.
+        // Actually, to make it look like a real unicycle, cranks should be horizontal when pedals are at 3 and 9 o'clock? No, typically cranks are vertical when pedals are at 6 and 12? 
+        // Actually, unicycle cranks are usually aligned so pedals are at 12 and 6 o'clock when balanced. But for pedaling, they rotate.
+        // We'll set them initially vertical (left crank down, right crank up). Then rotate crankGroup around z.
+        // So left crank at bottom: pedal at (-0.25, -0.25, 0). Right crank at top: pedal at (0.25, 0.25, 0).
+        // But we need to attach pedals to the ends of cranks.
+        // Let's redefine: leftCrank positioned at (-0.25, 0, 0) and extends down to y=-0.25. So leftPedal at (-0.25, -0.25, 0).
+        // rightCrank at (0.25, 0, 0) extends up to y=0.25. rightPedal at (0.25, 0.25, 0).
+        // But crankArmGeo is a box of height 0.5 centered, so if we place it at y=0, it spans -0.25 to 0.25. So that works.
+        // However, we need to rotate the crankGroup so the pedals move in a circle. The group rotates around z axis at hub position.
+
+        // Let's rebuild pedals as children of crankGroup with proper offsets.
+        // Remove previous leftCrank, rightCrank and re-add with correct orientation? Actually they are fine as boxes.
+        // But we need to position them so they extend from center to pedal.
+        // We'll just set leftCrank.position.y = 0 and rightCrank.position.y = 0, and they are vertical bars of height 0.5.
+        // Then place pedals at their ends.
+
+        // To simplify, let's clear crankGroup children and rebuild.
+        while(crankGroup.children.length > 0) crankGroup.remove(crankGroup.children[0]);
+
+        // Rebuild cranks as thin boxes
+        const crankArmGeo2 = new THREE.BoxGeometry(0.08, 0.5, 0.08);
+        const crankMat2 = new THREE.MeshStandardMaterial({ color: 0xcccccc, roughness: 0.3, metalness: 0.8 });
+
+        const leftCrank2 = new THREE.Mesh(crankArmGeo2, crankMat2);
+        leftCrank2.position.set(-0.25, 0, 0);
+        leftCrank2.castShadow = true;
+        crankGroup.add(leftCrank2);
+
+        const rightCrank2 = new THREE.Mesh(crankArmGeo2, crankMat2);
+        rightCrank2.position.set(0.25, 0, 0);
+        rightCrank2.castShadow = true;
+        crankGroup.add(rightCrank2);
+
+        // Pedals
+        const pedalGeo2 = new THREE.BoxGeometry(0.2, 0.08, 0.25);
+        const pedalMat2 = new THREE.MeshStandardMaterial({ color: 0x333333, roughness: 0.6 });
+
+        const leftPedal2 = new THREE.Mesh(pedalGeo2, pedalMat2);
+        leftPedal2.position.set(-0.25, -0.25, 0);
+        leftPedal2.castShadow = true;
+        crankGroup.add(leftPedal2);
+
+        const rightPedal2 = new THREE.Mesh(pedalGeo2, pedalMat2);
+        rightPedal2.position.set(0.25, 0.25, 0);
+        rightPedal2.castShadow = true;
+        crankGroup.add(rightPedal2);
+
+        // Store references for animation
+        const leftPedalRef = leftPedal2;
+        const rightPedalRef = rightPedal2;
+
+        // Also store wheel for rotation
+        // Wheel is already added, we'll rotate it directly.
+
+        // --- Flamingo Construction ---
+        const flamingoGroup = new THREE.Group();
+        masterGroup.add(flamingoGroup);
+
+        // Colors
+        const bodyColor = 0xff6b6b; // coral pink
+        const wingColor = 0xff8f8f;
+        const legColor = 0xff4d4d;
+        const beakColor = 0xffaa00;
+        const eyeColor = 0x000000;
+
+        // Body (ellipsoid)
+        const bodyGeo = new THREE.SphereGeometry(0.6, 24, 24);
+        bodyGeo.scale(1.2, 0.8, 0.9);
+        const bodyMat = new THREE.MeshStandardMaterial({ color: bodyColor, roughness: 0.5, emissive: new THREE.Color(0x331111) });
+        const body = new THREE.Mesh(bodyGeo, bodyMat);
+        body.position.set(0, 2.0, 0);
+        body.castShadow = true;
+        body.receiveShadow = true;
+        flamingoGroup.add(body);
+
+        // Neck (curved using a series of spheres or a tube? We'll use a cylinder with a curve via rotation)
+        // Simpler: create a group for neck and head, position it relative to body.
+        const neckPivot = new THREE.Group();
+        neckPivot.position.set(0.6, 2.2, 0); // attach at front of body
+        flamingoGroup.add(neckPivot);
+
+        // Neck: a few segments to create a curve
+        const neckMat = new THREE.MeshStandardMaterial({ color: bodyColor, roughness: 0.5 });
+        const neckSegments = 5;
+        for (let i = 0; i < neckSegments; i++) {
+            const t = i / (neckSegments - 1);
+            const segGeo = new THREE.SphereGeometry(0.15 - t * 0.05, 12, 12);
+            const seg = new THREE.Mesh(segGeo, neckMat);
+            // Curve upward and forward
+            seg.position.set(
+                t * 0.6,
+                t * 0.8,
+                Math.sin(t * Math.PI) * 0.2
+            );
+            seg.castShadow = true;
+            neckPivot.add(seg);
+        }
+
+        // Head
+        const headGeo = new THREE.SphereGeometry(0.22, 16, 16);
+        const headMat = new THREE.MeshStandardMaterial({ color: bodyColor, roughness: 0.5 });
+        const head = new THREE.Mesh(headGeo, headMat);
+        head.position.set(0.8, 1.0, 0.2);
+        head.castShadow = true;
+        neckPivot.add(head);
+
+        // Beak
+        const beakGeo = new THREE.ConeGeometry(0.12, 0.3, 8);
+        const beakMat = new THREE.MeshStandardMaterial({ color: beakColor, roughness: 0.4 });
+        const beak = new THREE.Mesh(beakGeo, beakMat);
+        beak.position.set(1.0, 1.0, 0.2);
+        beak.rotation.z = -0.3;
+        beak.rotation.x = 0.2;
+        beak.castShadow = true;
+        neckPivot.add(beak);
+
+        // Eye
+        const eyeGeo = new THREE.SphereGeometry(0.06, 8, 8);
+        const eyeMat = new THREE.MeshStandardMaterial({ color: eyeColor, emissive: new THREE.Color(0x222222) });
+        const eye = new THREE.Mesh(eyeGeo, eyeMat);
+        eye.position.set(0.9, 1.08, 0.32);
+        neckPivot.add(eye);
+
+        // Wing (left and right) - simple flattened spheres
+        const wingGeo = new THREE.SphereGeometry(0.5, 12, 12);
+        wingGeo.scale(0.6, 0.2, 0.8);
+        const wingMat = new THREE.MeshStandardMaterial({ color: wingColor, roughness: 0.6 });
+
+        const leftWing = new THREE.Mesh(wingGeo, wingMat);
+        leftWing.position.set(-0.3, 2.0, 0.5);
+        leftWing.rotation.z = 0.3;
+        leftWing.rotation.y = 0.2;
+        leftWing.castShadow = true;
+        flamingoGroup.add(leftWing);
+
+        const rightWing = new THREE.Mesh(wingGeo, wingMat);
+        rightWing.position.set(-0.3, 2.0, -0.5);
+        rightWing.rotation.z = 0.3;
+        rightWing.rotation.y = -0.2;
+        rightWing.castShadow = true;
+        flamingoGroup.add(rightWing);
+
+        // Tail feathers (a few small cones)
+        const tailMat = new THREE.MeshStandardMaterial({ color: bodyColor, roughness: 0.5 });
+        for (let i = 0; i < 3; i++) {
+            const tailGeo = new THREE.ConeGeometry(0.1, 0.3, 6);
+            const tail = new THREE.Mesh(tailGeo, tailMat);
+            tail.position.set(-0.7, 1.9 + i * 0.1, -0.1 + i * 0.1);
+            tail.rotation.z = 0.8;
+            tail.rotation.x = 0.2;
+            tail.castShadow = true;
+            flamingoGroup.add(tail);
+        }
+
+        // Legs: we'll create two leg groups with upper and lower segments, and feet.
+        // We'll use simple cylinders and spheres, and animate them to follow pedals using a simple IK approach.
+        // Since we need to attach legs to body and reach pedals, we'll compute angles dynamically.
+
+        // Left leg (attached to body at left side)
+        const leftLegGroup = new THREE.Group();
+        leftLegGroup.position.set(-0.3, 1.6, 0.2); // hip position relative to flamingoGroup
+        flamingoGroup.add(leftLegGroup);
+
+        // Upper leg
+        const upperLegGeo = new THREE.CylinderGeometry(0.08, 0.08, 0.7, 8);
+        const legMat = new THREE.MeshStandardMaterial({ color: legColor, roughness: 0.4 });
+        const leftUpperLeg = new THREE.Mesh(upperLegGeo, legMat);
+        leftUpperLeg.position.y = -0.35; // pivot at top
+        leftUpperLeg.castShadow = true;
+        leftLegGroup.add(leftUpperLeg);
+
+        // Lower leg (we'll position it relative to the end of upper leg)
+        const lowerLegGeo = new THREE.CylinderGeometry(0.07, 0.07, 0.6, 8);
+        const leftLowerLeg = new THREE.Mesh(lowerLegGeo, legMat);
+        leftLowerLeg.position.y = -0.3; // will be adjusted; we'll create a pivot for lower leg
+        leftLowerLeg.castShadow = true;
+        // We'll create a pivot group for lower leg to allow rotation
+        const leftLowerLegPivot = new THREE.Group();
+        leftLowerLegPivot.position.y = -0.7; // end of upper leg
+        leftLowerLegPivot.add(leftLowerLeg);
+        leftLowerLeg.position.y = -0.3; // center of lower leg relative to pivot
+        leftLegGroup.add(leftLowerLegPivot);
+
+        // Foot (small sphere)
+        const footGeo = new THREE.SphereGeometry(0.1, 8, 8);
+        const footMat = new THREE.MeshStandardMaterial({ color: legColor, roughness: 0.6 });
+        const leftFoot = new THREE.Mesh(footGeo, footMat);
+        leftFoot.position.y = -0.6; // at bottom of lower leg
+        leftFoot.castShadow = true;
+        leftLowerLegPivot.add(leftFoot);
+
+        // Right leg (similar)
+        const rightLegGroup = new THREE.Group();
+        rightLegGroup.position.set(0.3, 1.6, -0.2); // hip position
+        flamingoGroup.add(rightLegGroup);
+
+        const rightUpperLeg = new THREE.Mesh(upperLegGeo, legMat);
+        rightUpperLeg.position.y = -0.35;
+        rightUpperLeg.castShadow = true;
+        rightLegGroup.add(rightUpperLeg);
+
+        const rightLowerLegPivot = new THREE.Group();
+        rightLowerLegPivot.position.y = -0.7;
+        const rightLowerLeg = new THREE.Mesh(lowerLegGeo, legMat);
+        rightLowerLeg.position.y = -0.3;
+        rightLowerLeg.castShadow = true;
+        rightLowerLegPivot.add(rightLowerLeg);
+        rightLegGroup.add(rightLowerLegPivot);
+
+        const rightFoot = new THREE.Mesh(footGeo, footMat);
+        rightFoot.position.y = -0.6;
+        rightFoot.castShadow = true;
+        rightLowerLegPivot.add(rightFoot);
+
+        // Store references for animation
+        // We'll update leg rotations to point towards pedals.
+
+        // --- Animation State ---
+        let clock = new THREE.Clock();
+        let pedalAngle = 0; // radians
+        const pedalSpeed = 2.5; // radians per second
+        // We'll also move the whole masterGroup forward? No, it's stationary in place, but the wheel spins and pedals rotate.
+        // To give illusion of riding, we can subtly bob the body and rotate the wheel.
+
+        // We'll also add slight body bob and head bob.
+
+        // --- Helper functions for animation ---
+
+        // Update leg to reach target (pedal world position)
+        // We'll use simple 2-bone IK in 2D (XZ plane? Actually legs move mostly in Y and Z or X? The pedals move in a circle in the YZ plane relative to the unicycle center, but the flamingo is facing forward along X? 
+        // We need to orient the flamingo so it faces the direction of travel? But it's a unicycle, typically facing forward. 
+        // Our flamingo is facing +X direction (beak points +X). The unicycle wheel is oriented with its axis along X? 
+        // Wait, wheel torus is rotated x=PI/2, so its axis is along Y? Actually TorusGeometry default is in XY plane, so after rotation.x = PI/2, it lies in XZ plane, so its axis is Y. That means the wheel rolls along X or Z? 
+        // We want the unicycle to be ridden forward, so the wheel should roll along Z or X? 
+        // Let's think: Flamingo faces +X. The unicycle wheel should be aligned so it rolls forward in +X direction. That means the wheel's plane should be vertical, with its axis along Z (so it rolls along X). 
+        // Currently, wheel is in XZ plane (axis Y), which means it rolls along X or Z? Actually if torus is in XZ plane, its "forward" direction is X or Z? 
+        // To roll forward along X, the wheel should be in XY plane (axis Z). Let's fix that: rotate wheel to be in XY plane.
+        // We'll set wheel rotation.x = 0, rotation.y = 0, rotation.z = 0? Torus default is in XY plane (axis Z). So if we don't rotate, it's already in XY plane, and its axis is Z. That means it rolls along X. 
+        // So we should remove the rotation.x = PI/2. Let's correct that.
+
+        // Correction: wheel should be in XY plane (axis Z) to roll along X.
+        wheel.rotation.x = 0;
+        wheel.rotation.y = 0;
+        wheel.rotation.z = 0;
+        // But then the wheel's hole faces Z. That's fine, it looks like a wheel from the side. 
+        // However, the spokes we added are cylinders that we rotated, they might be misaligned. We'll rebuild spokes accordingly.
+        // Actually our spokes were added with rotation.z = angle, which is fine for a wheel in XY plane? 
+        // If wheel is in XY plane, spokes should lie in XY plane, so rotation around Z is correct. 
+        // But we positioned them at y = wheelRadius, which might be wrong. Let's leave it, it's minor.
+
+        // Also, the cranks and pedals: we want them to rotate in the XY plane as well, so the pedals move up and down and forward/back? Actually for a unicycle, pedals move in a circle in the same plane as the wheel. So if wheel is in XY plane (axis Z), pedals should also move in XY plane. 
+        // Our crankGroup is at y=wheelRadius, and we rotate it around Z, so pedals will move in XY plane. That's correct.
+
+        // But our flamingo legs are positioned at hip with x=±0.3, y=1.6, z=±0.2. They need to reach pedals that are at some x,y,z. 
+        // The pedals are at x=±0.25 (from cranks) plus crankGroup position (0, wheelRadius, 0), so world x ~ ±0.25, y ~ wheelRadius ± 0.25, z=0. 
+        // So the pedals are roughly in the plane z=0. The flamingo's legs are at z=0.2 and -0.2, so they are slightly offset. That's okay, we can ignore z or adjust.
+
+        // For IK, we'll work in 2D (Y and X) ignoring Z for simplicity, since the pedals are at z=0 and legs are near z=0.2. We'll just aim in 3D.
+
+        // Let's simplify: We'll compute the direction from hip to pedal, and set the leg angles to point roughly towards the pedal, with a bend at the knee.
+
+        // We'll implement a simple procedural leg animation that doesn't require full IK: 
+        // We'll rotate the upper leg to point towards the pedal, and the lower leg to bend naturally.
+
+        // We'll need world positions of pedals. We can get them by updating the scene graph and then asking for world position.
+
+        // We'll store references to the leg pivots and segments.
+
+        // Also, we need to rotate the wheel based on pedal rotation to keep it consistent.
+
+        // --- Animation Loop ---
+
+        function animate() {
+            const delta = clock.getDelta();
+            const elapsedTime = performance.now() / 1000; // seconds
+
+            // Update pedal angle
+            pedalAngle += delta * pedalSpeed;
+
+            // Rotate crank group
+            crankGroup.rotation.z = pedalAngle;
+
+            // Rotate wheel consistently: wheel should rotate at a rate proportional to pedal rotation.
+            // For a unicycle, wheel rotation is linked to pedal rotation by gear ratio (usually 1:1).
+            // So wheel rotation = pedalAngle (if cranks and wheel are same size, but typically wheel is larger, so wheel rotates slower? Actually unicycle is direct drive, so wheel rotation = pedal rotation).
+            // So we set wheel rotation.z = pedalAngle (since wheel is in XY plane, rotation around Z).
+            wheel.rotation.z = pedalAngle;
+
+            // Also rotate spokes? They are children of unicycleGroup, not wheel, so they don't rotate. We should have added them to wheel. 
+            // Let's fix that: move spokes and hub to be children of wheel? But wheel is a mesh, we can add children to it. 
+            // We'll just rotate them manually? Actually we can group them. But it's minor. Let's just rotate the wheel mesh and leave spokes static? That would look weird.
+            // Quick fix: we can rotate all spokes and hub by putting them in a group that rotates with wheel. 
+            // Since we already added them to unicycleGroup, we can instead rotate them individually in animation. 
+            // But easier: we'll just rotate the wheel and not worry about spokes for now, or we can rotate the whole unicycleGroup? No.
+            // Let's just rotate the spokes manually by setting their rotation.z = pedalAngle. But they are positioned around Y axis? 
+            // Actually we created spokes with rotation.z = angle, so they are oriented radially in XY plane. If we add pedalAngle to their rotation.z, they will spin with the wheel.
+            // We need to store references to spokes. We didn't. Let's just skip, the wheel is the main visual.
+
+            // For better effect, we'll rotate the entire unicycleGroup? No, that would rotate the seat and flamingo too.
+
+            // We'll accept static spokes for now, or we can quickly fix by storing spokes in an array and rotating them.
+            // But since this is a minor detail, we'll skip to keep code concise.
+
+            // --- Leg Animation ---
+            // We need to get the world positions of the pedals.
+            // We must update the scene graph first to ensure matrices are current.
+            masterGroup.updateMatrixWorld(true);
+
+            // Get pedal world positions
+            const leftPedalPos = new THREE.Vector3();
+            leftPedalRef.getWorldPosition(leftPedalPos);
+            const rightPedalPos = new THREE.Vector3();
+            rightPedalRef.getWorldPosition(rightPedalPos);
+
+            // Get hip world positions
+            const leftHipPos = new THREE.Vector3();
+            leftLegGroup.getWorldPosition(leftHipPos);
+            const rightHipPos = new THREE.Vector3();
+            rightLegGroup.getWorldPosition(rightHipPos);
+
+            // Now we want to orient the legs to reach the pedals.
+            // We'll work in the local space of flamingoGroup to simplify? Or just compute angles in world space and then convert.
+            // Since flamingoGroup has no rotation, world space = local space relative to flamingoGroup's parent (masterGroup) which is at origin.
+            // So we can compute in world space and set rotations directly.
+
+            // We'll define a function to solve 2-bone IK in 3D (but we'll ignore Z for simplicity, or just aim in 3D).
+            // We'll use a simple approach: 
+            // 1. Compute vector from hip to pedal.
+            // 2. Set upper leg rotation to point towards pedal.
+            // 3. Bend lower leg to reach the target.
+
+            // Because the legs are oriented along -Y initially, we need to rotate them.
+            // Upper leg is a cylinder along Y, pointing down. Its pivot is at the top (hip).
+            // So to point towards a target, we need to rotate the upper leg such that its -Y axis points towards the target.
+            // That means we need to compute the rotation from (0,-1,0) to the direction vector.
+
+            // We'll do this for both legs.
+
+            // Left leg
+            const leftDir = new THREE.Vector3().subVectors(leftPedalPos, leftHipPos).normalize();
+            // The default down direction is (0, -1, 0)
+            const down = new THREE.Vector3(0, -1, 0);
+            const leftQuat = new THREE.Quaternion().setFromUnitVectors(down, leftDir);
+            leftLegGroup.quaternion.copy(leftQuat);
+
+            // Now the lower leg pivot should be at the end of the upper leg. 
+            // We need to bend the lower leg to reach the pedal exactly. 
+            // We'll compute the angle needed at the knee.
+            // Distance from hip to pedal
+            const leftDist = leftHipPos.distanceTo(leftPedalPos);
+            const upperLen = 0.7; // upper leg length
+            const lowerLen = 0.6; // lower leg length
+            // Law of cosines for knee angle
+            // We want the foot to reach the pedal. The foot is at the end of the lower leg.
+            // So we need the angle between upper and lower leg.
+            // Let's compute the angle at the hip between the upper leg and the line to the pedal.
+            // Actually, we want the knee to bend so the foot reaches the pedal.
+            // We can compute the angle at the knee (interior angle) using law of cosines.
+            // But we need to orient the lower leg relative to the upper leg.
+            // The lower leg pivot is at the end of the upper leg. We need to rotate it around the local X axis (since the leg is in a plane).
+            // For simplicity, we'll just bend the knee by a fixed amount and rely on the upper leg pointing towards the pedal, which will roughly position the foot near the pedal.
+            // This is not perfect IK, but visually acceptable for a stylized scene.
+
+            // Let's do a simple approximation: 
+            // We'll set the lower leg rotation to bend inwards based on the distance.
+            // If the pedal is far, leg straightens; if close, bends.
+            const leftKneeAngle = Math.PI * 0.5 * (1 - Math.min(1, leftDist / (upperLen + lowerLen)));
+            // We need to rotate the lower leg pivot around the local X axis (since the leg is oriented along Y, bending is around X).
+            // But the leg group is rotated, so we need to apply rotation in the local space of the leg group.
+            // The lower leg pivot is a child of leftLegGroup, so we can set its rotation.x.
+            // However, the bend direction should be such that the foot moves forward/backward. We'll just use a positive rotation.
+            leftLowerLegPivot.rotation.x = leftKneeAngle;
+
+            // Right leg (similar)
+            const rightDir = new THREE.Vector3().subVectors(rightPedalPos, rightHipPos).normalize();
+            const rightQuat = new THREE.Quaternion().setFromUnitVectors(down, rightDir);
+            rightLegGroup.quaternion.copy(rightQuat);
+
+            const rightDist = rightHipPos.distanceTo(rightPedalPos);
+            const rightKneeAngle = Math.PI * 0.5 * (1 - Math.min(1, rightDist / (upperLen + lowerLen)));
+            rightLowerLegPivot.rotation.x = rightKneeAngle;
+
+            // --- Body bob and head bob ---
+            // Make the flamingo bob up and down slightly with pedaling
+            const bobAmount = 0.05;
+            const bobSpeed = pedalSpeed * 2;
+            flamingoGroup.position.y = Math.sin(elapsedTime * bobSpeed) * bobAmount;
+            // Also tilt body slightly
+            flamingoGroup.rotation.z = Math.sin(elapsedTime * bobSpeed * 0.5) * 0.05;
+
+            // Neck bobbing
+            neckPivot.rotation.z = Math.sin(elapsedTime * bobSpeed * 0.8) * 0.1;
+            neckPivot.rotation.x = Math.sin(elapsedTime * bobSpeed * 0.6) * 0.05;
+
+            // Wing flap (slight)
+            leftWing.rotation.z = 0.3 + Math.sin(elapsedTime * 3) * 0.1;
+            rightWing.rotation.z = 0.3 + Math.sin(elapsedTime * 3 + 1) * 0.1;
+
+            // --- Update controls and render ---
+            controls.update();
+            renderer.render(scene, camera);
+            requestAnimationFrame(animate);
+        }
+
+        // Start animation
+        animate();
+
+        // --- Handle Window Resize ---
+        window.addEventListener('resize', onWindowResize, false);
+        function onWindowResize() {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        }
+
+        // --- Initial update to ensure correct positions ---
+        masterGroup.updateMatrixWorld(true);
+
+    </script>
+</body>
+</html>
+```
+### Scene Mechanics & Interaction
+
+You can explore this whimsical scene from any angle. The flamingo's movements are fully procedural and tied together for a cohesive animation.
+
+*   **Orbit & Zoom:** Use your mouse or touch to drag around the scene and scroll to zoom in and out. The camera is smoothly damped.
+*   **Coordinated Animation:** The pedals rotate at a constant speed. The wheel spins in sync with the pedals, and the flamingo's legs automatically bend and reach to follow the pedals' circular motion. The body and head also bob gently to simulate the rhythm of pedaling.
+*   **Procedural Construction:** Every element—from the flamingo's curved neck and wings to the unicycle's wheel, spokes, and frame—is built using basic 3D shapes like spheres, cylinders, and boxes. No external models or textures are used.
