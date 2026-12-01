@@ -6,12 +6,13 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
 
-const BROWSERS_DIR = 'F:/University/Postgraduate2/NLP/Final Project/a1-mini-demo/.playwright-browsers';
+const root = path.dirname(fileURLToPath(import.meta.url));
+const harnessRoot = path.resolve(root, '..', 'a1-mini-demo');
+const BROWSERS_DIR = path.join(harnessRoot, '.playwright-browsers');
 process.env.PLAYWRIGHT_BROWSERS_PATH ||= BROWSERS_DIR;
-const requireFromDemo = createRequire('F:/University/Postgraduate2/NLP/Final Project/a1-mini-demo/package.json');
+const requireFromDemo = createRequire(path.join(harnessRoot, 'package.json'));
 const { chromium } = requireFromDemo('playwright');
 
-const root = path.dirname(fileURLToPath(import.meta.url));
 const packDir = path.join(root, 'out', 'blind_pack');
 const mp = JSON.parse(fs.readFileSync(path.join(packDir, 'SECRET_mapping.json'), 'utf8'));
 

@@ -1,4 +1,6 @@
-# A1 minimal demo: getting the harness running first
+# A1 harness runtime (minimal demo origin)
+
+> **Status:** this directory is the **canonical harness runtime** used by `step1/`, `step2/`, `step3/` and the proxy analyses. It is not a discarded demo. `runner.mjs` is the shared browser executor; `generate.mjs` is the optional mock generator. From the repository root, run `npm run setup` to install dependencies and a project-local Chromium. All paths are relative to this file, so no drive letter is assumed.
 
 The research subject of A1 is the **harness**, not the pelican. This directory first builds a closed loop that requires no API key:
 
@@ -11,13 +13,15 @@ In the real experiment, replace the first step with "model-generated HTML"; the 
 ## Running
 
 ```bash
-cd "F:/University/Postgraduate2/NLP/Final Project/a1-mini-demo"
-npm install
-PLAYWRIGHT_BROWSERS_PATH="F:/University/Postgraduate2/NLP/Final Project/a1-mini-demo/.playwright-browsers" npx playwright install chromium
+# from the repository root
+npm run setup
+
+# then, to exercise only this minimal demo
+cd a1-mini-demo
 npm run demo
 ```
 
-The first run needs to download Chromium; afterwards the browser lives in the project's `.playwright-browsers/`. `runner.mjs` also points the browser path here by default, so no environment variable needs to be set at runtime.
+The first setup downloads Chromium into this directory's `.playwright-browsers/`. `runner.mjs` resolves that folder relative to its own location and sets `PLAYWRIGHT_BROWSERS_PATH` only if you have not set it already, so the same command works on any machine.
 
 Artifacts:
 - `artifacts/candidate.html`: the "model output" under evaluation (a hand-written baseline in mock mode)
@@ -39,15 +43,17 @@ It validates the three things most likely to go wrong in A1 up front:
 2. **Observability**: console errors / pageerror / renderer statistics all go into JSON, instead of relying on the naked eye.
 3. **Replayability**: fixed `setView` + `setPedalPhase` make screenshots comparable; camera drags can also be replayed by script.
 
-## Next steps (not yet done)
+## Follow-up work (completed in later steps)
 
-1. Add a repair loop after `runner.mjs`: feed the error text + one failing screenshot back to the model, with the same call budget.
-2. Add held-out prompt variants (swap animal/vehicle) to check whether it overfits the visible prompt.
-3. Build a results table: one-shot vs repair, success rate, coordination and cost under the same budget.
+1. [x] Repair loop after `runner.mjs`: text diagnostics fed back to the model under a matched call budget (`step2/`, `step3/`). Screenshot re-injection was tested and rejected.
+2. [x] Held-out prompt variants (flamingo/unicycle, pelican/skateboard) in `step3/`.
+3. [x] Results table across models and conditions in `step3/out/results_table.csv`, with blinded H1/H2 sheets.
 
 # 中文版
 
-# A1 最小 demo：先把 harness 跑通
+# A1 harness 运行时（最初的最小 demo）
+
+> **状态说明**：本目录是 `step1/`、`step2/`、`step3/` 与各代理分析共同使用的**正式 harness 运行时**，不是废弃 demo。`runner.mjs` 是共用的浏览器执行器，`generate.mjs` 只是可选的 mock 生成器。在仓库根目录运行 `npm run setup` 即可装依赖和项目内 Chromium。所有路径都相对本文件解析，不依赖盘符。
 
 A1 的研究对象是 **harness**，不是鹈鹕。这个目录先做一个不需要 API Key 的闭环：
 
@@ -60,13 +66,15 @@ A1 的研究对象是 **harness**，不是鹈鹕。这个目录先做一个不�
 ## 运行
 
 ```bash
-cd "F:/University/Postgraduate2/NLP/Final Project/a1-mini-demo"
-npm install
-PLAYWRIGHT_BROWSERS_PATH="F:/University/Postgraduate2/NLP/Final Project/a1-mini-demo/.playwright-browsers" npx playwright install chromium
+# 在仓库根目录
+npm run setup
+
+# 然后只跑这个最小 demo
+cd a1-mini-demo
 npm run demo
 ```
 
-第一次需要下载 Chromium，之后浏览器会放在项目内的 `.playwright-browsers/`。`runner.mjs` 也默认把浏览器路径指向这里，所以运行时不需要再设环境变量。
+第一次 setup 会把 Chromium 下载到本目录的 `.playwright-browsers/`。`runner.mjs` 相对自身位置解析该目录，且只在用户未设置 `PLAYWRIGHT_BROWSERS_PATH` 时才写入默认值，所以换机器也能用同一条命令。
 
 产物：
 - `artifacts/candidate.html`：被评测的“模型输出”（mock 模式下是手写基线）
@@ -88,8 +96,8 @@ A1_MODE=api A1_API_KEY=... A1_MODEL=gpt-4o-mini npm run demo
 2. **可观测**：console error / pageerror / renderer 统计都进 JSON，不靠肉眼。
 3. **可重放**：固定 `setView` + `setPedalPhase`，截图可比较；相机拖拽也可脚本重放。
 
-## 下一步（还没做）
+## 后续工作（已在后续步骤完成）
 
-1. 在 `runner.mjs` 后加 repair loop：把错误文本 + 一张失败截图回灌给模型，限定同样调用次数。
-2. 加 held-out prompt variants（换动物/载具），验证是否过拟合可见 prompt。
-3. 做 results table：one-shot vs repair，同预算下成功率、协调性、成本。
+1. [x] 在 `runner.mjs` 后加 repair loop：把文本诊断按匹配预算回灌给模型（`step2/`、`step3/`）；截图回灌已测试并排除。
+2. [x] 加 held-out prompt variants（火烈鸟/独轮车、鹈鹕/滑板），见 `step3/`。
+3. [x] 跨模型、跨条件结果表：`step3/out/results_table.csv`，配套盲评 H1/H2 表。

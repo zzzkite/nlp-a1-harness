@@ -53,7 +53,7 @@ GLM/Qwen do not support image input, so `image` automatically falls back to `dia
 ## Running
 
 ```bash
-cd "F:/University/Postgraduate2/NLP/Final Project/step2"
+cd step2
 node probe_multimodal.mjs
 
 node repair.mjs --provider=deepseek --feedback=diag --rounds=1
@@ -186,7 +186,7 @@ GLM/Qwen 不支持图片输入，`image` 会自动降级为 `diag`。
 ## 运行
 
 ```bash
-cd "F:/University/Postgraduate2/NLP/Final Project/step2"
+cd step2
 node probe_multimodal.mjs
 
 node repair.mjs --provider=deepseek --feedback=diag --rounds=1

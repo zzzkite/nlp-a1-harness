@@ -20,7 +20,8 @@ This repository contains a fully reproducible pipeline that turns a single sente
 
 | Path | Contents |
 |---|---|
-| `a1-mini-demo/` | Minimal end-to-end demo and the core harness (`runner.mjs`, `generate.mjs`) |
+| `a1-mini-demo/` | **Canonical harness runtime** used by Step 1–3 (`runner.mjs` browser executor, `generate.mjs` mock generator); originally the minimal demo |
+| `package.json`, `scripts/setup.mjs` | Root npm scripts (`setup`, `smoke`, `step3`, `verify:paths`) and one-command environment bootstrap with a path guard |
 | `step1/` | Frozen prompt (SHA-256 `5716dd82…`) and rubric, API smoke test |
 | `step2/` | Correction of "rendered evidence" to structured text diagnostics; repair-loop validation |
 | `step3/` | **A1 main experiment**: 18-cell matrix (3 prompts × 3 models × 2 conditions), trials, blind pack, results tables |
@@ -36,14 +37,14 @@ Each experiment directory contains its own `README.md`, `CONCLUSION.md` (where a
 ## 3. Environment & dependencies
 
 - **Node.js** ≥ 18 (ES modules, `type: module`); tested on Node 22 / Windows.
-- **Playwright** `^1.65.1` with a local headless Chromium under `a1-mini-demo/.playwright-browsers/`; the runners set `PLAYWRIGHT_BROWSERS_PATH` automatically.
+- **Playwright** `^1.65.1` with a project-local headless Chromium under `a1-mini-demo/.playwright-browsers/`; runners resolve this path relative to `a1-mini-demo/runner.mjs` and only set `PLAYWRIGHT_BROWSERS_PATH` if it is not already set.
 - **three.js** `^0.160.0` is vendored per artifact (each generated HTML carries its own `vendor/three.module.js`), so artifacts run in isolation with no CDN.
 
-Install dependencies (only needed to re-run generation; inspecting results requires nothing):
+Install dependencies and Chromium from the repository root (only needed to re-run generation; inspecting results requires nothing):
 
 ```bash
-cd a1-mini-demo
-npm install
+npm run setup          # npm install in a1-mini-demo/ + playwright install chromium
+npm run verify:paths   # guard: no drive-letter absolute paths in .mjs runners
 ```
 
 ## 4. API keys
@@ -138,7 +139,8 @@ The same pattern applies to `step3/`, `step5/`, and `step6/`.
 
 | 路径 | 内容 |
 |---|---|
-| `a1-mini-demo/` | 最小端到端 demo 与核心 harness（`runner.mjs`、`generate.mjs`） |
+| `a1-mini-demo/` | **正式 harness 运行时**，Step 1–3 共用（`runner.mjs` 浏览器执行器、`generate.mjs` mock 生成器）；最初是最小 demo |
+| `package.json`、`scripts/setup.mjs` | 根级 npm 脚本（`setup`、`smoke`、`step3`、`verify:paths`）与一键环境 bootstrap，含路径守卫 |
 | `step1/` | 冻结的 prompt（SHA-256 `5716dd82…`）与 rubric，API 冒烟测试 |
 | `step2/` | 把 "rendered evidence" 修正为结构化文本诊断；repair 闭环验证 |
 | `step3/` | **A1 主实验**：18-cell 矩阵（3 prompt × 3 模型 × 2 条件）、trials、盲评包、结果表 |
@@ -154,14 +156,14 @@ The same pattern applies to `step3/`, `step5/`, and `step6/`.
 ## 3. 环境与依赖
 
 - **Node.js** ≥ 18（ES module，`type: module`）；在 Node 22 / Windows 上测试。
-- **Playwright** `^1.65.1`，本地无头 Chromium 位于 `a1-mini-demo/.playwright-browsers/`；runner 会自动设置 `PLAYWRIGHT_BROWSERS_PATH`。
+- **Playwright** `^1.65.1`，项目内无头 Chromium 位于 `a1-mini-demo/.playwright-browsers/`；runner 相对 `a1-mini-demo/runner.mjs` 解析该目录，且仅在用户未设置 `PLAYWRIGHT_BROWSERS_PATH` 时写入默认值。
 - **three.js** `^0.160.0` 随每个 artifact 一起 vendor（每份 HTML 自带 `vendor/three.module.js`），因此产物在隔离环境运行、不依赖 CDN。
 
-安装依赖（仅重新生成时需要，查看结果不需要）：
+在仓库根目录安装依赖与 Chromium（仅重新生成时需要，查看结果不需要）：
 
 ```bash
-cd a1-mini-demo
-npm install
+npm run setup          # 在 a1-mini-demo/ 执行 npm install + playwright install chromium
+npm run verify:paths   # 守卫：.mjs runner 中不得出现盘符绝对路径
 ```
 
 ## 4. API 密钥

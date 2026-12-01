@@ -19,7 +19,7 @@ Output:
 ## Commands
 
 ```bash
-cd "F:/University/Postgraduate2/NLP/Final Project/step1"
+cd step1
 
 # mock (no API key)
 node smoke_test.mjs
@@ -127,7 +127,7 @@ Full re-run after the merge: `trials/2026-11-27T06-13-04-849Z_api_deepseek-chat/
 ## 运行命令
 
 ```bash
-cd "F:/University/Postgraduate2/NLP/Final Project/step1"
+cd step1
 
 # mock（无密钥时）
 node smoke_test.mjs

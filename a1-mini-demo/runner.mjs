@@ -3,12 +3,12 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-// Keep browser binaries together with the project on the F drive.
-const BROWSERS_DIR = 'F:/University/Postgraduate2/NLP/Final Project/a1-mini-demo/.playwright-browsers';
+// Keep browser binaries together with the project, independent of drive letter.
+const root = path.dirname(fileURLToPath(import.meta.url));
+const BROWSERS_DIR = path.join(root, '.playwright-browsers');
 process.env.PLAYWRIGHT_BROWSERS_PATH ||= BROWSERS_DIR;
 const { chromium } = await import('playwright');
 
-const root = path.dirname(fileURLToPath(import.meta.url));
 const artifact = process.argv[2] || path.join(root, 'artifacts', 'candidate.html');
 const outDir = process.env.A1_OUT_DIR ? path.resolve(process.env.A1_OUT_DIR) : path.join(root, 'out');
 fs.mkdirSync(path.join(outDir, 'shots'), { recursive: true });

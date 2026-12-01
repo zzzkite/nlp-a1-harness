@@ -45,7 +45,7 @@ Constraints are identical except for the animal/vehicle, to avoid introducing ex
 ## Running
 
 ```bash
-cd "F:/University/Postgraduate2/NLP/Final Project/step3"
+cd step3
 node run_batch.mjs --providers=deepseek
 node run_batch.mjs --providers=glm
 node run_batch.mjs --providers=qwen    # requires an active account
@@ -129,7 +129,7 @@ See `SUMMARY.md` for the full analysis and limitations.
 ## 运行
 
 ```bash
-cd "F:/University/Postgraduate2/NLP/Final Project/step3"
+cd step3
 node run_batch.mjs --providers=deepseek
 node run_batch.mjs --providers=glm
 node run_batch.mjs --providers=qwen    # 需要账户状态正常

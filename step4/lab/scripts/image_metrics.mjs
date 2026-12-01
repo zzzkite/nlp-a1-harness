@@ -12,13 +12,15 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { createRequire } from 'node:module';
-const BROWSERS_DIR = 'F:/University/Postgraduate2/NLP/Final Project/a1-mini-demo/.playwright-browsers';
+const scriptDir = path.dirname(fileURLToPath(import.meta.url));
+const harnessRoot = path.resolve(scriptDir, '..', '..', '..', 'a1-mini-demo');
+const BROWSERS_DIR = path.join(harnessRoot, '.playwright-browsers');
 process.env.PLAYWRIGHT_BROWSERS_PATH ||= BROWSERS_DIR;
 // playwright 只装在 a1-mini-demo，从那里显式加载，避免从 big/ 向上解析失败。
-const requireFromDemo = createRequire('F:/University/Postgraduate2/NLP/Final Project/a1-mini-demo/package.json');
+const requireFromDemo = createRequire(path.join(harnessRoot, 'package.json'));
 const { chromium } = requireFromDemo('playwright');
 
-const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const root = path.resolve(scriptDir, '..');
 const trialsDir = path.join(root, 'trials');
 const outDir = path.join(root, 'out');
 fs.mkdirSync(outDir, { recursive: true });
