@@ -1,3 +1,69 @@
+# Step 7 — High-score template visual contract experiment (Vision Contract)
+
+## 1. What this step asks
+
+Step 6 yielded two conclusions: **(a)** the more abstract expert knowledge injected, the worse the result (all 5 modules H2 1.25, even lower than 1.50 with no injection); **(b)** the two perfect-score samples in the whole experiment (H1=4/H2=5) were not in the mean-winner S3, but came from S4 (kinematics only) and F2 (full minus coordinates). Looking at the high-score samples one by one, four plain visual commonalities were distilled: **front-side 3/4 view with the beak visible, large centered subject, eyes on the head, and legs on the pedals in a riding posture**.
+
+Step 7 tests a design principle opposite to Step 6: **instead of teaching abstract domain knowledge, textualize this project's own high-score sample features into a minimal "visual acceptance contract" V, inject it into the harness generation round, and see whether the image can reliably move toward the highest score — i.e., "less is more precise."**
+
+> **The template is textualized visual features, not screenshot feed-back and not the random seed of a perfect-score sample.** Step 2 falsified image feedback (GLM 400 / Qwen ignored it), and it is incompatible across LLMs; the user has explicitly stated that rendered evidence ≠ screenshot feed-back. Therefore the V contract is 4 injectable text constraints, applied at the harness system layer, leaving the frozen prompt unchanged down to the last word.
+
+## 2. Experimental design (user confirmed: 10 per arm, no V+ added)
+
+Fixed **main prompt (SHA `5716dd82…`) + DeepSeek + strictly 3 calls per cell + the same harness/rubric + H3=N/A + single-rater blinded evaluation**. All three arms run fresh in the same batch, with no reuse of Step 6 artifacts.
+
+| arm | generation-round injection | role |
+|---|---|---|
+| **E0** | none | Clean baseline (same protocol as Step 6) |
+| **V** | only V1–V4 visual contract (newly written in this step) | Core: can the high-score feature contract push the image toward a perfect score? |
+| **K3** | Step 6 geometry/topology contract (reusing `step6/prompts/K3_geometry.txt`) | Known strongest abstract module control: does V beat "teaching knowledge"? |
+
+**Only independent variable**: generation-round injected content. **The repair round is uniformly fixed for all three arms to the Step 5 C precise geometry feedback** (`step5/prompts/geo_feedback.txt`), ensuring 100% of the difference comes from the generation-round contract. All contracts are injected at the harness system layer without changing the user prompt; geometry remains procedural three.js code, complying with the task constraints.
+
+## 3. V visual contract (`prompts/V_visual.txt`, 4 clauses, deliberately minimal)
+
+1. **V1 view/composition**: default front-side 3/4 (about 30–45°), beak and wheels both clearly visible, subject occupies 40–70% of frame width and is centered, `lookAt` the subject, near/far do not clip; no rear view or purely frontal/side view.
+2. **V2 beak**: pelican-style long beak + clearly drooping pouch, so the "long beak + pouch" silhouette is readable from the side; no cone shape, no flat duck-bill double-flap.
+3. **V3 head**: the pelican head has at least one visible eye, recognizable as a pelican at a glance.
+4. **V4 riding posture**: feet on the pedals and body leaning forward in a riding posture; no rigid upright standing; wheels/cranks/legs driven by a single phase.
+
+## 4. Measurement and decision rule (frozen before running)
+
+- **Automatic layer**: G1–G5 gates, G6–G9 geometry assertions, G10 camera proxy — **diagnostics only**. Step 6 showed they are saturated and non-discriminative, so they are not used as a basis for conclusions.
+- **Human layer**: blinded evaluation pack with arm/rep/injected content hidden, screenshots only, H1 (recognizability) / H2 (coherence) scored 1–5, H3 left blank as N/A. Three dark-inserted repeated anchors quantify rating drift.
+- **Final arbiter**: blinded H1/H2 and success (gates 5/5 and H1≥3 and H2≥3).
+- **Primary criterion**: whether arm V's success is higher than both E0 and K3.
+- **Secondary criteria** (directly corresponding to "moving toward the highest score"): H2 mean and the proportion of high-score samples (number of samples with H1+H2≥7).
+- **Frozen rule**: V must have **≥2 more successes and H2 ≥ +0.5** than the best control (max(E0, K3)) to count as a clear gain; otherwise honestly declare no gain and do not force a choice. Report the permutation test (10 vs 10 exact enumeration C(20,10)=184756) and effect size; small samples serve only as directional evidence.
+
+## 5. Workflow
+
+1. Freeze this README + `prompts/V_visual.txt`; the runner generates `out/protocol.json` (recording SHA-256 of all prompts/templates).
+2. Smoke test: 1 sample each for E0 / V, verifying the full pipeline of API, harness, injection, and assertions.
+3. Full run: three arms × 10 = 30 cells / 90 calls, interleaving arm order to prevent temporal drift.
+4. `collect_step7.mjs` performs automatic aggregation; `make_blind_pack.mjs` generates the blinded evaluation pack (30 real samples + 3 anchors).
+5. Human raters fill in H1/H2 (33 sheets) → `merge_blind.mjs` deblinds and decides by the frozen decision rule.
+
+## 6. Scope and risks
+
+1. **Overfitting risk from post-hoc reverse inference**: V comes from observations on the same batch of Step 6 data; it must be run fresh + blinded evaluation with hidden arm; if V wins, it should be confirmed once more with entirely new samples to be considered solid.
+2. **Sample size**: 10 per arm (Step 6 had only 2/96 perfect scores); an "increase in the high-score proportion" may not show up within 10 samples; this is a trade-off under the course project budget.
+3. **Single model, single prompt**: validated only on main + DeepSeek; cross-model / cross-prompt generalization is left to later steps.
+4. **Three failures of automatic proxies**: the Step 4 pixel proxy, Step 6 G6–G10 saturation, and the Step 6 coverage proxy cannot replace blinded evaluation; this step's conclusion relies only on H1/H2.
+5. **Honest positioning**: even if V wins, it is directional evidence and statistical significance is not pursued; Step 7 only determines whether the design principle of "a minimal and precise visual contract" is worth continuing.
+
+## 7. Files
+
+- `prompts/V_visual.txt` — V1–V4 visual contract (core independent variable of this step)
+- `run_step7.mjs` — three-arm runner (reuses step3 harness/LLM, step5 geometry assertions and feedback template, step6 G10 and K3)
+- `geo6_assert.mjs` — reused from step6 (G10 camera proxy), not reimplemented
+- `collect_step7.mjs` — automatic aggregation
+- `make_blind_pack.mjs` / `merge_blind.mjs` — blinded evaluation pack and deblinding decision
+
+> **Status (2026-12-01, complete)**: three arms × 10 = 30 cells / 90 calls all completed (0 failures; `K3 r3` once failed due to a process interruption and was successfully rerun separately with `--only=3 --force`). 33 blinded evaluations have been deblinded: **V did not meet the frozen decision rule** (relative to the best control E0, Δsuccess=−1, ΔH2=+0.40), so there is no clear winner. E0/V/K3 have H2 of 1.70/2.10/1.60 and success of 2/10/1/10/0/10 respectively; V produced the only perfect score in the whole experiment, but its H2 SD of 1.66 is the highest across all arms. Anchors were verbatim consistent in 0/3 cases (genuine rating drift). Conclusions and the Step 8 necessity judgment are in `CONCLUSION.md`; the automatic aggregation is `out/step7_results.md` and the deblinding report is `out/blind_results.md`. The API key is read from `step1/.env` and is not written into any deliverable file.
+
+# 中文版
+
 # Step 7 — 高分模板视觉契约实验（Vision Contract）
 
 ## 一、这一步要回答什么

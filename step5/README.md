@@ -1,3 +1,64 @@
+# Step 5 · Constraint geometry lab (constraint-geometry-lab)
+
+> An experiment that grew out of the failures of the Step 4 feedback lab: Step 4 showed that feedback wording can fix "whether it runs" but not "whether it looks right"; the root cause is the model's lack of 3D spatial reasoning. This experiment shifts the intervention point from "after-the-fact feedback" to "constraints at generation time," and uses a controlled-variable approach to test which change genuinely improves geometric correctness.
+> The full account is in Step 5 of `../RESULT.md` (English first, Chinese second); the causal analysis is in `../step4/lab/GEOMETRY_ANALYSIS.md`; the final conclusion is in `CONCLUSION.md`. This experiment does not modify the data already delivered in step3/step4.
+
+## Experimental design (frozen protocol in out/protocol.json)
+
+Fixed: the original main prompt (SHA `5716dd82…`), DeepSeek only, strictly 3 calls per cell, the same harness/rubric, and 8 independent repeats per arm. The only thing that varies is **at which stage and in what form the constraints are given to the model**:
+
+| arm | generation round | repair round | question answered |
+|---|---|---|---|
+| **A control** | bare prompt | manifest semantic self-check list | Baseline (reuses the 8 artifacts from the Step 4 manifest arm, 0 new calls) |
+| **B generation constraint** | inject scaffold (named anchors + Tube/Lathe + unified kinematics) | exactly the same manifest feedback as A | Does front-loading the constraints to generation time help? |
+| **C geometry feedback** | same as A, no scaffold | specific instructions from static geometry assertions ("change ConeGeometry on line 42 to LatheGeometry facing -X") | Precise numeric feedback vs semantic self-check, which works better? |
+
+B−A = net effect of generation constraints; C−A = net effect of precise geometry feedback; B vs C = front-loaded constraints vs after-the-fact refinement.
+
+## Primary metric: static geometry assertions G6–G9
+
+`geo_assert.mjs` checks the **source code** of the generated HTML to detect whether constrained geometry patterns actually landed:
+
+- **G6** beak_not_cone: the beak does not use ConeGeometry (a cone beak looks like "a cone stuck on the head" when viewed from the front)
+- **G7** wheel_axis_consistent: all wheels rotate around the same axis, not the Y axis (inconsistent wheel axes)
+- **G8** shared_kinematics: there exists a shared phase variable that drives both wheels and legs (disconnected kinematics)
+- **G9** neck_anchored: the neck uses a curve/lathe + ≥2 named anchors (clipping/penetration protection)
+
+**Important limitation**: G6–G9 are source-level **proxy metrics**; they measure "whether constrained patterns were adopted," not the geometric ground truth after rendering (the harness does not expose the three.js scene, so Box3 runtime assertions are impossible). Their consistency with human H1/H2 is verified by blinded evaluation.
+
+## Commands
+
+```bash
+cd step5
+node run_geo.mjs --arms=A --reps=8       # arm A reuses Step 4 artifacts, 0 API calls
+node run_geo.mjs --arms=B,C --reps=8     # fresh B/C runs, 16 cells / 48 calls
+node collect_geo.mjs                      # auto summary: geo_results.md / .csv
+node make_blind_pack.mjs                  # build a blind pack with arms hidden (manual scoring required)
+node merge_blind.mjs                      # deblind after scoring: blind_results.md
+```
+
+## Files
+
+- `CONCLUSION.md` — **final conclusion after deblinding**: three-arm blinded evaluation, significance, proxy metric limitations, and next steps
+- `geo_assert.mjs` — four static geometry assertions + failure instruction generation
+- `run_geo.mjs` — three-arm runner (A reuse / B scaffold / C geometry feedback)
+- `collect_geo.mjs` — automatic aggregation (geo pass rate, gates, cost)
+- `make_blind_pack.mjs` — blinded evaluation pack (hidden arm, A-arm screenshot path adaptation)
+- `merge_blind.mjs` — deblinding merge (H1/H2 × arm × geo)
+- `prompts/scaffold.txt` — B-arm generation constraints (frozen SHA in protocol)
+- `prompts/geo_feedback.txt` — C-arm geometry feedback template
+- `trials/<cell>/` — full trace: HTML, response, feedback prompt, harness report, and screenshot for each round
+- `out/protocol.json` / `geo_results.md` / `blind_results.md` / `blind_pack/`
+
+## Scope and limits
+
+- 8 samples per arm, single model and single prompt, single rater; differences serve only as directional evidence and are not statistically generalized.
+- Arm A reuses old Step 4 artifacts and was not generated in the same batch as B/C, so there is slight batch drift; for tighter control one can opt for three fully fresh arms (rerun A as well, +24 calls).
+- H3 is N/A throughout the blinded evaluation (interaction cannot be assessed from static screenshots).
+- The API key is read from `../step1/.env` and is not written into any deliverable file.
+
+# 中文版
+
 # Step 5 · 约束式几何实验（constraint-geometry-lab）
 
 > 从 Step 4 feedback lab 的失败里长出来的实验：Step 4 证明 feedback 话术修得了"能不能跑"、修不了"画得像不像"；根因是模型缺 3D 空间推理。本实验把干预点从"事后反馈"转移到"生成时的约束"，用控制变量法检验哪种改动真正提升几何正确性。

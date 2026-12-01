@@ -1,3 +1,87 @@
+# Formal matched-budget experiment (including blinded evaluation and final results)
+
+> This directory is the complete entry point for the official A1 experiment: 18-cell generation and automated measurement, category-wise blinded evaluation, and the merged final results are all completed here.
+
+## Course requirement (verbatim)
+
+> Compare: one-shot generation · a repair loop that receives browser errors and rendered evidence, at a matched call budget; a few held-out prompt variants (another animal, another vehicle).
+> Measure: launch success, visual recognizability, pedal–leg–wheel coordination, working controls: automated checks where possible, a short blinded rubric for visual criteria.
+> Deliver: the harness, all generated HTML files, screenshots per phase, rubric sheets, and a results table across models.
+> What "matched budget" means: Fix the number of model calls ... give the same budget to every condition. Report runtime separately.
+> Run every artifact in a clean, isolated environment ..., and store the full generation trace so the comparison can be replayed.
+
+## Experiment design (fixed before running)
+
+- **matched budget = 3 model calls per condition**
+  - `oneshot`: 3 independent samples (temperature=0.8); pick the best by the number of gates passed (tie-break: drawCalls, distinctFrames).
+  - `repair`: 1 generation (temp=0.8) + 2 repairs (temp=0, feeding back browser errors + rendered diagnostics); take the final version.
+  - Reason: 3 generations at temp=0 are identical, making best-of-3 meaningless; independent sampling requires temp>0. This decision is frozen and will not be changed after the runs.
+- **Matrix**: 3 prompts (main / animal / vehicle) × 3 models × 2 conditions = 18 cells, 3 calls per cell.
+- **rendered evidence = structured diagnostics** (error text + WebGL drawCalls/triangles + phase-frame diff + camera diff + compliance scan), not screenshot images. See `../step2/README.md` for the design revision.
+- **Measurement**: enhanced `a1-mini-demo/runner.mjs`, G1–G5 gates + diagnostics; all artifacts run in isolated browser contexts.
+- **Runtime, tokens, and cost are reported separately** and do not count toward the budget. Costs are estimates based on public prices; the actual bill takes precedence.
+- **Exact meaning of "held-out"**: the three LLMs are frozen APIs with zero-shot generation, so there is no way to "memorize the questions." The variants test whether **our method and conclusions** still hold on a different task, not whether the models overfit.
+
+## Frozen prompts (SHA-256 in results_table.md)
+
+- `prompts/main.txt` — original task prompt, identical to `../step1/prompt.txt`.
+- `prompts/variant_animal.txt` — replaced with flamingo + unicycle (animal swap).
+- `prompts/variant_vehicle.txt` — replaced with pelican + skateboard (vehicle swap).
+
+Constraints are identical except for the animal/vehicle, to avoid introducing extra variables.
+
+## Files
+
+- `lib/common.mjs` — shared utilities (env, localize, harness invocation, gate aggregation)
+- `lib/llm.mjs` — LLM client (retries, DeepSeek continuation, cost estimation, feedback construction)
+- `run_trial.mjs` — single cell: `--provider --prompt --condition`, 3-call budget
+- `run_batch.mjs` — batch: run 6 cells per provider, supports resume
+- `collect_results.mjs` — aggregate results table + failure taxonomy
+- `make_blind_pack.mjs` — generate the category-wise blinded evaluation pack (folders by category, single reviewer, H3=N/A); refuses to rebuild if scores have been filled in
+- `merge_scores.mjs` — merge human blinded scores with automated gates into the final results (GBK/UTF-8 compatible)
+- `trials/<prompt>_<provider>_<condition>/` — all generated HTML, responses, feedback prompts, harness reports/screenshots, meta/summary/results
+- `out/` — results table, failures, valid blinded evaluation pack `blind_pack/`, final_results, batch logs and progress
+
+## Running
+
+```bash
+cd "F:/University/Postgraduate2/NLP/Final Project/step3"
+node run_batch.mjs --providers=deepseek
+node run_batch.mjs --providers=glm
+node run_batch.mjs --providers=qwen    # requires an active account
+node collect_results.mjs
+node make_blind_pack.mjs   # build the categorized blind pack; refuses to rebuild once scores are filled
+# manually fill in out/blind_pack/rubric_sheets.csv
+node merge_scores.mjs      # merge into out/final_results.csv / .md
+```
+
+API keys are read from `../step1/.env*` and are not stored in this directory.
+
+## Blinded evaluation protocol (the most important methodological lesson of this project)
+
+- **Single reviewer**: the task only requires "a short blinded rubric for visual criteria" and does not specify a number of reviewers.
+- **What to hide and what to reveal**: hide model/condition (written to `SECRET_mapping.json`; do not open it during scoring), but **the category must be visible** — the meaning of H1/H2 changes with the category (a skateboard has no pedals; a unicycle has only one wheel). Hiding the category in the first round caused a semantic mismatch for H2 and voided the entire round.
+- **H3=N/A**: static screenshots are insufficient to assess interaction, so H3 is not counted toward success.
+- **No-screenshot samples**: artifacts that fail to launch and have no screenshot are marked as failures and excluded from the visual averages (`animal_deepseek_oneshot`).
+
+## Completion status (final, 2026-11-27)
+
+- **18/18 cells completed**: DeepSeek / GLM / Qwen each 6/6, 3 calls per cell, full traces saved to disk.
+- **Qwen's insufficient balance resolved**: after top-up, the remaining work was completed via resume; no outstanding blockers.
+- **Valid blinded evaluation pack**: `out/blind_pack/` (sorted by category, scored); the voided first-round pack is in `_obsolete_archive/step3_blind_pack_v1_void/`.
+- **Final results**: `out/final_results.csv` / `.md`, `out/rubric_sheet_snapshot.csv`.
+- See **`SUMMARY.md`** for the summary and **`HANDOFF.md`** for the handoff.
+
+## Key results
+
+- **Automated gates**: one-shot 8/9, repair 9/9; the only failure, `animal_deepseek_oneshot` (duplicate variable declaration, drawCalls=0), succeeded in its repair version. Total cost approximately ¥2.208, total runtime 61 minutes.
+- **Final results**: success **3/18**, H2 mean **1.82**; differences between models far exceed differences between conditions — DeepSeek 3/6 (H2 3.40), GLM/Qwen 0/6 each (H2 1.17); one-shot 2/9 (H2 1.88) vs repair 1/9 (H2 1.78); **repair improves runnability but does not improve visual H2**.
+- **Scope and limits**: passing all automated gates ≠ meeting visual standards (G4 only checks the camera, so a static frame with `distinctFrames=1` also passes); single-reviewer scoring with 18 cells serves only as directional evidence.
+
+See `SUMMARY.md` for the full analysis and limitations.
+
+# 中文版
+
 # 正式 matched-budget 实验（含盲评与最终结果）
 
 > 本目录是 A1 正式实验的完整入口：18-cell 生成与自动测量、分类盲评、并表最终结果都在这里完成。

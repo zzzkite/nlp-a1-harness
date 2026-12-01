@@ -1,3 +1,136 @@
+# Step 2 — repair loop and rendered evidence validation
+
+## What this step does
+
+Aligned with the Compare requirement of the A1 brief: validate whether **the repair loop that feeds browser errors and rendered evidence back to the model** actually improves the artifact. This is only a **small-sample closed-loop validation**, not a formal controlled experiment (formal trials / held-out / blinded evaluation are in step 3).
+
+Original brief:
+> a repair loop that receives browser errors and rendered evidence, at a matched call budget
+
+Track A research question, original text:
+> Which kind of feedback matters: error text, test results, rendered evidence, or a profiler trace? Which one gives the largest gain per extra call?
+
+## An important design correction (2026-11-26 11:57)
+
+Initially "rendered evidence" was implemented directly as "feeding screenshot images to the model". **This was a misreading**:
+
+- The brief only says the harness should "capture fixed viewpoints and pedal phases"; these screenshots serve Measure's blinded rubric and Deliver's screenshots per phase; **there is no requirement to feed them to the model**.
+- Track A lists "rendered evidence" and "error text" side by side as **different feedback types**, indicating it is a variable to be compared, not a fixed modality.
+- Feeding images introduces a confound the brief does not have (the model's visual capability) and excludes GLM/Qwen from the full repair condition.
+
+**Correction**: rendered evidence = **structured rendering diagnostics measured by the harness in the isolated browser (plain-text intermediate output)**, which the model can receive without seeing any image; the `image` level is retained for exploration.
+
+## What rendered diagnostics contain (new in the harness)
+
+`a1-mini-demo/runner.mjs` uses `addInitScript` to intercept `HTMLCanvasElement.getContext` before page scripts and wraps WebGL's `drawElements/drawArrays/(*Instanced)`, so it can measure **without relying on the model exposing `window.__A1__`**:
+
+- `webglDrawCalls` / `webglTriangles` — actual rendering volume
+- `animationFrames` — number of rAF calls
+- `distinctFrames` — how many of the four fixed-phase screenshots differ (whether the animation is actually moving)
+- `adjacentFrameDiffRatios` — pixel diff ratio between adjacent frames
+- `cameraDragDiffRatio` — screenshot diff before/after dragging (G4)
+- `sourceViolations` — G5 source-compliance scan results (SVG / 2d canvas / external models / video)
+
+The report also adds `gates` (per-item G1–G5 verdicts). This is the unified measurement protocol to be used in the formal experiment.
+
+## Three feedback levels
+
+| Level | Fed-back content | Corresponding term in the brief |
+|---|---|---|
+| `error` | console/page errors only | error text |
+| `diag` (default) | errors + structured rendering diagnostics | rendered evidence |
+| `image` | errors + diagnostics + screenshots (vision models only) | extra exploration |
+
+GLM/Qwen do not support image input, so `image` automatically falls back to `diag`.
+
+## Files
+
+- `README.md` — this document
+- `probe_multimodal.mjs` — probes whether a model accepts image input
+- `repair.mjs` — main repair-loop script (`--provider` / `--feedback` / `--rounds` / `--v1`)
+- `trials/<id>/` — complete trace for each round
+
+## Running
+
+```bash
+cd "F:/University/Postgraduate2/NLP/Final Project/step2"
+node probe_multimodal.mjs
+
+node repair.mjs --provider=deepseek --feedback=diag --rounds=1
+node repair.mjs --provider=deepseek --feedback=error --rounds=1
+node repair.mjs --provider=deepseek --feedback=image --rounds=1
+# non-vision model: node repair.mjs --provider=glm --feedback=diag --rounds=1
+```
+
+Keys are not written into this directory; they are always read from `../step1/.env*`.
+
+## Results obtained (2026-11-26 12:03)
+
+### 1. Multimodal probing
+
+| Model | Image input | Evidence |
+|---|---|---|
+| DeepSeek `deepseek-chat` | ✅ accepted | `prompt_tokens=597`, answered "robot" |
+| GLM `glm-4.7-flash` | ❌ rejected | HTTP 400, content.type only allows `text` |
+| Qwen `qwen3-coder-flash` | ❌ ignored | answered "cannot see any image", `prompt_tokens=23` |
+
+### 2. Harness upgrade validation
+
+Re-ran with the Qwen artifact: without any hook it measured `drawCalls=4200`, `triangles=295500`, `distinctFrames=4`, and G1–G5 all passed. This proves rendered evidence can be structured and model-agnostic.
+
+### 3. Three-level comparison of the repair closed loop
+
+Unified v1 = the GLM-4-flash failure sample (`pelicanMesh is not defined`), repaired by DeepSeek for 1 round, all measured before/after with the enhanced harness:
+
+| feedback | trial | gates before | gates after | continuations | improved |
+|---|---|---|---|---|---|
+| `error` | `...04-02-38-748Z_repair_deepseek_error_deepseek-chat` | G1/G3/G4 fail, drawCalls=0 | G1–G5 all pass, drawCalls=5278 | 0 | ✅ |
+| `diag` | `...03-58-44-284Z_repair_deepseek_diag_deepseek-chat` | G1/G3/G4 fail, drawCalls=0 | G1–G5 all pass, drawCalls=2756 | — | ✅ |
+| `image` | `...04-01-41-415Z_repair_deepseek_image_deepseek-chat` | G1/G3/G4 fail, drawCalls=0 | G1–G5 all pass, drawCalls=3288 | — | ✅ |
+
+**Process lesson**: the `error` level failed in the first round because the model output ballooned to 107KB and three continuations still did not close the HTML (`finish_reason=length`) — an output-control problem, not a feedback-information problem. After raising the continuation cap to 6 and re-running, all three levels succeeded under fair conditions. **This kind of truncation must be recorded as an independent failure type in the formal experiment.**
+
+**Current conclusion (single sample)**: the closed loop works; for this "undefined variable" error class, error-only is sufficient and diag/image add no extra gain. This **cannot be generalized** — it is just 1 sample, 1 error type, 1 model. To answer the brief's "which feedback matters", a matched-budget comparison across multiple failure types is required.
+
+Each trial's `trace.json` stores all before/after measurements; `round_1/` stores candidate.html / response.txt / meta.json / the harness report and screenshots, so it can be fully replayed.
+
+## Subsequent actual execution (steps 3–5, completed)
+
+> This section originally had a "next steps plan" written on 2026-11-26, whose item 5 read "two raters score H1–H3" as imagined at the time. Actual execution followed the final version of `../step1/rubric.md` and changed to **single-rater blinded evaluation, task category revealed, H3=N/A**. What follows is what actually happened; the original plan is kept only as a historical record.
+
+1. **Formal trials (step 3, completed)**: 3 models × 3 prompts (main / flamingo on a unicycle / pelican on a skateboard) × 2 conditions = 18 cells; 3 calls per condition under a matched budget (one-shot = 3 samples take best; repair = 1 generation + 2 repairs); runtime and cost reported separately. GLM/Qwen do not support the `image` level; this is noted faithfully.
+2. **Failure taxonomy (step 3, completed)**: see `step3/out/failures.json`, covering launch failures, no screenshots, static frames, occlusion, uncoordinated motion and other types.
+3. **Held-out variants (step 3, completed)**: both variants — swapped animal (flamingo on a unicycle) and swapped vehicle (pelican on a skateboard) — were frozen and run through both conditions.
+4. **Blinded evaluation + results table (formal experiment, completed)**: following the final version of `../step1/rubric.md` — random IDs, shuffled order, **single-rater** blinded evaluation, task category revealed, H3=N/A; results table in `step3/out/final_results.csv`.
+5. **Harness-improvement pilot (step 4, completed)**: a three-arm pilot of visual diagnostic cards and best-of-N screening, validated by an independent blinded evaluation (see `step4/pilot/BLIND_CONCLUSION.md`).
+6. **Reproducibility package**: the harness, all HTML, per-phase screenshots, rubric sheets, traces, and README environment versions, distributed across `step1/`–`step5/`.
+
+### Subsequent correction to the Step 2 conclusion
+
+Step 2 had concluded, based on a single sample (undefined-variable error class), that "error-only is sufficient and diag/image add no extra gain". This conclusion **was not supported as a general rule by the formal experiment**: step 4 showed repair does not improve visual H2; step 4 showed diagnostic feedback (`visual_repair`) even scored below pure screening (`visual_rank`) in blinded evaluation. Step 2's value lies in **validating the closed-loop pipeline and the correctness of the feedback taxonomy**, not in giving the final answer to "which feedback is best".
+
+## Review record (2026-11-27)
+
+- Reviewed against the final version of `../step1/rubric.md`: the positioning of rendered evidence as structured diagnostics is consistent with the brief; no change to the core protocol needed.
+- Fix: `repair.mjs`'s `pickShot()` no longer hardcodes `step1` as the screenshot path base; a report directory was added as a fallback base, so `--v1` can fetch images from any specified artifact.
+- Fix: the "next steps plan" wording above about two raters / H1–H3 was updated to the actual single-rater / H3=N/A execution, with its historical source noted.
+
+## Review re-run (2026-11-27)
+
+Full re-run after the fixes, everything passed:
+
+| Check | Command | Result |
+|---|---|---|
+| Syntax | `node --check repair.mjs` / `probe_multimodal.mjs` | Passed |
+| Multimodal probing | `node probe_multimodal.mjs` | Reproduced consistently: DeepSeek accepts images, GLM 400 rejects, Qwen ignores |
+| repair `diag` | `--feedback=diag --rounds=1` | error 1→0, controls false→true, gates false→true, improved=true |
+| repair `error` | `--feedback=error --rounds=1` | Same as above, improved=true |
+| repair `image` + non-step1 v1 | `--feedback=image --v1=<step2 trial>/round_1` | Ran through; `screenshot_used=frame_0.png`, proving both path fixes work |
+
+All three repair trials have `prompt_sha256` = `5716dd82…`, identical to the frozen prompt. Trial IDs: `...06-33-42...` (diag), `...06-34-34...` (error), `...06-35-42...` (image).
+
+# 中文版
+
 # Step 2 — repair loop 与 rendered evidence 验证
 
 ## 这一步要干什么

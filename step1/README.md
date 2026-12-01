@@ -1,3 +1,111 @@
+# Step 1 — Week 1: freeze the prompt, finalize the rubric, real-API smoke test
+
+## What this step does
+
+Aligned with the original A1 brief, Week 1 requires only two things: **freeze prompt and rubric**. We additionally place the "real-API smoke test" at the end of this week, because it exposes the risk of "whether the model output can be consumed by the harness" earliest.
+
+Input: the frozen prompt given by the brief; original text in `prompt.txt` (identical to `../a1-mini-demo/prompt.txt`, must not be modified).
+
+Output:
+1. `rubric.md` — a ready-to-use blinded evaluation scoring sheet: automated gates + human 1–5 anchors + two-rater procedure.
+2. `trials/<trial_id>/` — a complete record of one end-to-end smoke test: `candidate.html`, `meta.json`, `report.json`, screenshot directory.
+3. `smoke_test.mjs` — chains "call the model → save artifact → run the harness" into a single command.
+
+## Two modes of the smoke test
+
+- **api mode** (official): requires environment variables `A1_API_KEY`, `A1_API_BASE` (optional, defaults to an OpenAI-compatible endpoint), `A1_MODEL`. Calls the real model with the frozen prompt and extracts the returned single-file HTML.
+- **mock mode** (pipeline check only): without a key, copies `../a1-mini-demo/fixtures/candidate.html` as the candidate. `meta.json` explicitly marks `mode: "mock"`; **cannot be used as an experimental result**, only to confirm that the directory structure and harness invocation work.
+
+## Commands
+
+```bash
+cd "F:/University/Postgraduate2/NLP/Final Project/step1"
+
+# mock (no API key)
+node smoke_test.mjs
+
+# api (real model)
+A1_API_KEY=... A1_MODEL=gpt-4o-mini A1_API_BASE=https://api.openai.com/v1 node smoke_test.mjs
+```
+
+Artifacts are written to `trials/<timestamp>_<mode>_<model>/` (the model name comes from `A1_MODEL`, making it easy to distinguish artifacts from different sources).
+
+Keys for multiple providers are kept in separate files to avoid overwriting each other:
+
+- `.env` — DeepSeek (read by default)
+- `.env.glm` — Zhipu GLM
+- `.env.qwen` — Alibaba Bailian Qwen
+
+When switching providers, load the corresponding file first, e.g. GLM / Qwen:
+
+```bash
+set -a && . ./.env.glm && set +a     # Zhipu GLM
+set -a && . ./.env.qwen && set +a    # Alibaba Model Studio Qwen
+A1_MODE=api node smoke_test.mjs
+```
+
+All `.env*` files are in `.gitignore`. `glm-4.7-flash` is free but occasionally rate-limited (error code 1305, HTTP 429); when this happens, just re-run — the script itself is unchanged.
+
+## Relationship to later steps
+
+Step 1 is only responsible for "frozen input + frozen scoring protocol + the first real artifact bagged". Week 2's model-agnostic refactor, repair loop and held-out variants are in `../a1-mini-demo/PLAN.md`, not done in this step.
+
+## Execution log (2026-11-20 15:27)
+
+- Created: `prompt.txt` (frozen original text), `rubric.md` (final blinded version), `smoke_test.mjs`, `trials/`.
+- Executed: `node smoke_test.mjs`.
+- No API key was detected in the current environment, so this run was in **mock mode**: the candidate HTML is a hand-written baseline, **cannot be used as an experimental result**.
+- Artifacts: `trials/2026-11-20T07-27-10-039Z_mock/`, containing `candidate.html`, `meta.json`, `report.json`, `vendor/three.module.js`, `shots/` (13 images).
+- Result: `launchSuccess = true`, `consoleErrors = 0`, `pageErrors = 0`, `cameraMoved = true`, 13 screenshots. Pipeline validated.
+- Also fixed the harness: added `A1_OUT_DIR` support, so screenshots now land in the corresponding trial directory instead of always being written to `a1-mini-demo/out`.
+
+The real-API smoke test was completed at 2026-11-20 15:39 with DeepSeek:
+
+- Key and endpoint configuration stored in `.env` (already in `.gitignore`; never show secrets in replies or commits).
+- DeepSeek's main endpoint caps `max_tokens` at 4096, so the first output was truncated; switching to `https://api.deepseek.com/beta` and doing one chat-prefix continuation yielded the complete HTML (`continuations = 1`, `finish_reason = stop`).
+- Artifacts: `trials/2026-11-20T07-39-07-363Z_api/`, containing `candidate.html`, `response.txt`, `meta.json`, `report.json`, `vendor/`, `shots/` (4 frames + camera replay, 5 images total).
+- Result: `launchSuccess = true`, `consoleErrors = 0`, `pageErrors = 0`, `cameraMoved = true`, `hookUsed = false`.
+- The harness was also made model-agnostic: it no longer requires `window.__A1__`; launch is detected by canvas appearance, frames are taken at fixed times, and screenshot diff determines whether controls work. The real model output has no hook, and the pipeline still passes.
+- The screenshots show a recognizable pelican-riding-a-bicycle scene, so this artifact at least passes launch and the initial visual check.
+
+The GLM key was verified working on 2026-11-26; the same key was tested on two models, with a clear difference:
+
+- **`glm-4.7-flash` (recommended, set as the `.env.glm` default)**: a reasoning model whose content is in `content`; given enough tokens it produces complete code. Artifact `trials/2026-11-26T03-28-02-013Z_api_glm-4.7-flash/`, 21KB complete HTML. Result: `launchSuccess = true`, `consoleErrors = 0`, `pageErrors = 0`, `cameraMoved = true`, `hookUsed = false`, 5 screenshots. The first request hit 429 rate limiting; re-running succeeded. **But the initial visual check was weak**: in the screenshots the pelican looks like a grey egg with a few legs and the bicycle is unclear — exactly showing that all-green automated gates do not mean visual quality is met, and H1 must be human blinded evaluation.
+- **`glm-4-flash` (not recommended)**: a non-reasoning model that outright refused to write complete code, giving only a skeleton with `// ...` placeholders; at runtime it reported `pelicanMesh is not defined`. Artifact `trials/2026-11-26T03-26-46-470Z_api_glm-4-flash/` is kept as a failure sample.
+
+GLM and DeepSeek used the same frozen prompt (identical SHA-256: `5716dd82…`), so they can go straight into a cross-model comparison.
+
+The Qwen key was verified working on 2026-11-26, stored in `.env.qwen`, endpoint `https://dashscope.aliyuncs.com/compatible-mode/v1`, model `qwen3-coder-flash` (the only available coding-specific model under this key; `qwen3-coder-plus` etc. return model_not_found). Artifact `trials/2026-11-26T03-32-40-652Z_api_qwen3-coder-flash/`, 15KB complete HTML, succeeded on the first try (no rate limiting). Result: `launchSuccess = true`, `consoleErrors = 0`, `pageErrors = 0`, `cameraMoved = true`, 5 screenshots. Initial visual check: a creamy-white pelican + orange-red frame is recognizable, but it is occluded by trees and the scene is cluttered — again showing that all-green automated gates do not mean visual quality is met.
+
+At this point all three providers have passed the real smoke test, and all three artifacts use the same frozen prompt (identical SHA-256 `5716dd82…`):
+
+| provider | Model | trial | Automated gates | Initial visual check |
+|---|---|---|---|---|
+| DeepSeek | deepseek-chat | `...07-39-07-363Z_api` | All green | recognizable pelican riding a bicycle |
+| Zhipu GLM | glm-4.7-flash | `...03-28-02-013Z_api_glm-4.7-flash` | All green | pelican looks like a grey egg, weak |
+| Alibaba Bailian | qwen3-coder-flash | `...03-32-40-652Z_api_qwen3-coder-flash` | All green | recognizable but occluded by trees |
+
+**Step 1 is complete at this point.** See `../a1-mini-demo/PLAN.md` for the subsequent repair loop, held-out variants and formal trials.
+
+## Execution log (2026-11-27 review re-run)
+
+Reviewed Step 1 against the re-summarized scoring-sheet design principles: `rubric.md` gained a sixth section of execution clarifications (blinded-evaluation boundary / dimension alignment / take-best rule / H3=N/A / no-screenshot samples / screenshot count), and a cross-reference marker was added next to the original text in section 2 (the original text is retained to record the protocol's evolution). Frozen-prompt re-check: verbatim identical to the brief's original text, SHA-256 `5716dd82…`, identical across all three locations (step1 / a1-mini-demo / step3).
+
+Two full real-API re-runs:
+
+- `trials/2026-11-27T06-02-48-664Z_api_deepseek-chat/`: failure sample. The model declared `pedalMat` twice in its output; at runtime this reported `Identifier 'pedalMat' has already been declared`. The harness correctly captured the pageError and judged G1/G3 failed (G5 compliant). Kept as a "well-explained failure", proving the harness can catch real JS errors.
+- `trials/2026-11-27T06-04-02-534Z_api_deepseek-chat/`: success sample. G1–G5 all pass, `drawCalls=6109`, `triangles=525096`, `distinctFrames=4`, `cameraMoved=true`, 5 screenshots; the subject is clearly recognizable in the initial visual check. Artifacts include `candidate.html` / `response.txt` / `meta.json` / `report.json` / `shots/` / `vendor/`.
+
+Conclusion: the full chain — generation → isolated run → error capture → fixed-phase screenshots → camera replay → report — was validated again; the same harness correctly judges both successful and failing artifacts.
+
+## Execution log (2026-11-27 re-run after rubric merge)
+
+`rubric.md` has been rewritten into a **clean merged final version**: all clarifications from sections 5 and 6 were written directly into the main text, the "original idea / superseded" two-layer markers were removed, the screenshot count was changed to the actual **4 phase frames + 1 camera-replay image (5 images total)**, and only a short version record remains at the end. The H1/H2/H3 anchors, the primary metric H2, the success formula and the matched budget are all unchanged.
+
+Full re-run after the merge: `trials/2026-11-27T06-13-04-849Z_api_deepseek-chat/`, passed in one run, G1–G5 all pass, `drawCalls=5668`, `triangles=397176`, `distinctFrames=4`, `cameraMoved=true`, 5 screenshots; `prompt_sha256` is still `5716dd82…`. Artifacts include `candidate.html` / `response.txt` / `meta.json` / `report.json` / `shots/` / `vendor/`, 11 files in total. This also confirms that the rubric's "5 screenshots" description matches the harness's actual output.
+
+# 中文版
+
 # Step 1 — Week 1：冻结 prompt、定稿 rubric、真实 API 冒烟测试
 
 ## 这一步要干什么
