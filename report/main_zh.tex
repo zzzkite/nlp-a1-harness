@@ -1,0 +1,223 @@
+\documentclass{article}%ForLaTeX2e
+\usepackage{iclr2024_conference,times}
+\usepackage[UTF8]{ctex}
+
+%Optional math commands from https://github.com/goodfeli/dlbook_notation.
+\input{math_commands.tex}
+
+\usepackage{hyperref}
+\usepackage{url}
+\usepackage{booktabs}
+\usepackage{multirow}
+\usepackage{graphicx}
+\usepackage{xcolor}
+\usepackage{float}
+\usepackage{xspace}
+\usepackage[most]{tcolorbox}
+\usepackage{listings}
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.18}
+% Slightly tighter leading so the Chinese translation fits the same six-page limit.
+\linespread{0.95}
+
+% define AIbox
+\tcbset{
+  aibox/.style={
+    width=474.18663pt,
+    top=10pt,
+    colback=white,
+    colframe=black,
+    colbacktitle=black,
+    enhanced,
+    center,
+    attach boxed title to top left={yshift=-0.1in,xshift=0.15in},
+    boxed title style={boxrule=0pt,colframe=white,},
+  }
+}
+\newtcolorbox{AIbox}[2][]{aibox,title=#2,#1}
+
+\lstset{
+    breaklines,
+    columns=fixed,
+    numbers=left,
+    frame=none,
+    backgroundcolor=\color[RGB]{245,245,244},
+    keywordstyle=\color[RGB]{40,40,255},
+    numberstyle=\footnotesize\color{darkgray},
+    commentstyle=\it\color[RGB]{0,96,96},
+    stringstyle=\rmfamily\slshape\color[RGB]{128,0,0},
+    showstringspaces=false,
+    language=python,
+}
+
+\definecolor{darkred}{RGB}{139,0,0}
+
+\title{Harness 才是贡献：面向浏览器 3D 生成的可复现评估闭环\\
+\large Track A1，香港中文大学（深圳）NLP 期末项目}
+
+\author{张志奎 \quad 225040235\\
+2026 年秋季（2026--27 学年，第一学期）}
+
+\newcommand{\fix}{\marginpar{FIX}}
+\newcommand{\new}{\marginpar{NEW}}
+
+\iclrfinalcopy
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+我们把“骑自行车的鹈鹕”绘画基准迁移到浏览器 3D 编码任务：模型只需返回一个可运行的 three.js HTML 文件，我们用自建 harness 在隔离的无头浏览器中评估它。研究贡献是 harness 与评估协议，鹈鹕只是测试用例。在每种条件固定三次模型调用的匹配预算下，我们比较三个大模型的“一次生成”与“修复循环”。自动门禁在 18 个 cell 中有 17 个通过，但盲评人工打分只认定 3 个成功，证明“能运行”不等于“画得好”。随后我们做了四项后续研究，把干预从反馈话术推进到生成时约束：反馈实验室（48 个 cell）、几何断言（24 个 cell）、12 臂专家知识搜索（96 个 cell）、极简视觉契约（30 个 cell）。四项研究都没有稳定提升视觉协调度：完整专家契约得分低于自身基线，最佳单臂也仅约 2.1/5 且方差很大。自动代理指标全部饱和，且从不预测人工分数。我们的结论是：瓶颈不在 harness 的约束层；可复现的测量链加上诚实的负结果，本身就是交付物。
+\end{abstract}
+
+%======================================================================
+\section{研究动机}
+%======================================================================
+
+\paragraph{任务与研究问题。}
+课程题目要求“一个精致、可交互的 three.js 场景：一只骑自行车的鹈鹕”，须用程序化几何体构建，踩踏动作与脚踏同步、车轮旋转一致；模型必须返回\emph{一个可运行的 HTML 文件}。我们逐字冻结该 prompt（SHA-256 $5716dd82\ldots$），从不修改。问题不是哪个模型赢，而是：\emph{在匹配调用预算下，接收可执行反馈的循环是否优于一次生成？每一次额外的成功代价是什么？}这里的模型只是一次 API 调用；研究工作在隔离、重放与评分之中。
+
+\paragraph{为什么是 harness，而不是截图。}
+生成的 HTML 是可执行代码，不是图片。只读源码或只看一张截图来评判，会混淆三种不同属性：能否启动、能否渲染出可辨认的场景、动作是否协调。我们的 harness 将三者分开。同一套 harness 既判定过一个失败产物（\texttt{pedalMat} 重复声明导致页面报错），也判定过干净产物；后来还抓到过四帧完全相同的样本——它通过了全部启动门禁。这正是只看截图会漏掉的情况。
+
+\paragraph{贡献。}
+(1) 一个可复现、与模型无关的 harness：带 WebGL 插桩、四相位截图加相机重放、自动门禁与盲评人工 rubric。(2) 一次匹配预算对照，含跨模型结果表与留存的动物／载具变体。(3) 一串四项后续实验，定位瓶颈：反馈话术、几何约束、专家知识、极简视觉契约都无法稳定提升视觉分数，而自动代理反复饱和。
+
+%======================================================================
+\section{相关工作}
+%======================================================================
+
+\paragraph{代码生成基准。}
+对模型生成代码的执行式评估，通过运行测试而非文本相似度来判定程序~\citep{chen2021evaluating}。我们的 harness 把同一原则用于浏览器代码：产物必须在真实运行时中启动、渲染并响应。“骑自行车的鹈鹕”基准~\citep{willison2025}是一个低风险、肉眼可检验的任务；我们把它从 SVG 迁移到 three.js，并加入运动与交互。
+
+\paragraph{修复与反思循环。}
+Self-Refine 与 Reflexion 通过把执行结果或批评反馈给模型来改进输出~\citep{madaan2023self,shinn2023reflexion}。Track A 让它变得具体：修复循环接收浏览器错误与渲染证据。我们把“渲染证据”实现为结构化文本诊断而非图片，因为探针实验显示图片输入被 GLM 拒绝、被 Qwen 忽略；固定截图模态会把三个模型中的两个排除在修复条件之外。
+
+\paragraph{人工评测与代理指标。}
+LLM 作为评审便宜但继承评审者偏见~\citep{zheng2023judging}；对视觉与动作标准，我们使用带单一主指标的盲评人工 rubric。自动指标与人工判断不相关是已知失效模式~\citep{reiter2018structured}；我们的像素启发式（$|r|<0.26$）与几何断言在 3D 场景里呈现同一现象。
+
+%======================================================================
+\section{方法}
+%======================================================================
+
+\begin{AIbox}{评估协议（评分前冻结）}
+\small
+\texttt{1. 冻结 prompt + rubric。2. 每个 cell 三次模型调用：}\\
+\texttt{一次生成 = 3 个样本（T=0.8），按门禁取最好；修复 = 1 次生成 + 2 次}\\
+\texttt{文本诊断修复。3. 隔离浏览器运行，门禁 + 诊断。}\\
+\texttt{4. 盲评包：隐藏模型/条件，显示任务类别。5. 成功 =}\\
+\texttt{全部门禁通过 且 H1$\geq$3 且 H2$\geq$3。}
+\end{AIbox}
+
+\paragraph{harness 架构。}
+\texttt{runner.mjs} 驱动 Playwright 无头 Chromium，每个产物使用全新浏览器上下文。它用 \texttt{addInitScript} 在 WebGL \texttt{drawElements}/\texttt{drawArrays} 外包一层包装器，因此无需模型侧钩子：插桩报告 draw call、三角形数、rAF 帧数、四个固定踩踏相位中不同帧的数量、相邻帧像素差与相机拖拽差。门禁 G1--G5 检查启动、console／page error、真实渲染、控件与源码合规（不得用 SVG、2D canvas、外部模型或预渲染动画）。我们采集四相位帧加一张相机重放图：每个产物五张截图，与 rubric 对应。
+
+\paragraph{冻结的尺子。}
+H1 是视觉可辨识度；H2 是脚踏--腿--车轮协调度，为唯一主指标；H3（交互）在静态截图上记 N/A，因为 G4 已检查控件响应。成功公式固定：五个门禁全过且 H1、H2 $\geq$3。例外提前声明：零截图失败记为失败而不是打 1 分。盲评包隐藏模型／条件／样本，但\emph{显示任务类别}：滑板没有脚踏、独轮车只有一个轮子，隐藏类别会让 H2 无定义。第一轮隐藏类别的评分因此作废，完整重评。
+
+\paragraph{匹配预算与变体。}
+每个 cell 固定三次调用：独立采样用温度 0.8（温度 0 会让 best-of-3 失去意义），修复用温度 0。变体是火烈鸟--独轮车（动物）与鹈鹕--滑板（载具）。三个大模型都是冻结的零样本 API，因此变体检验的是我们的\emph{方法}而非模型记忆。运行时间与成本单独报告，不计入预算。
+
+%======================================================================
+\section{评估设置}
+%======================================================================
+
+\paragraph{模型与协议。}
+我们使用 DeepSeek \texttt{deepseek-chat}（截断时用 beta 端点与 chat-prefix 续写）、智谱 \texttt{glm-4.7-flash}、阿里 \texttt{qwen3-coder-flash}。密钥存放在被 gitignore 的 \texttt{.env*} 文件中，\texttt{.env.example} 说明格式。Step 3 是课程要求的 3 prompt $\times$ 3 模型 $\times$ 2 条件矩阵（18 个 cell、54 次调用、587 个 trace 文件、约 \textyen\,2.2、61 分钟）。Step 4--7 固定主 prompt 与 DeepSeek 以隔离干预，每个 cell 三次调用，每臂 8--10 次全新重复。所有产物零样本生成，并在隔离浏览器上下文中执行；每次响应、HTML 版本、反馈 prompt、harness 报告、截图与成本记录都留存。
+
+%======================================================================
+\section{实现细节}
+%======================================================================
+
+\paragraph{无需模型配合的插桩。}
+最小 demo 中最早的 harness 要求生成的 HTML 导出 \texttt{window.\_\_A1\_\_} 钩子——而模型并不可靠地产生这个钩子。我们改用页面级拦截器：在页面脚本运行前，\texttt{addInitScript} 包装 \texttt{HTMLCanvasElement.getContext} 与 WebGL \texttt{drawElements}/\texttt{drawArrays} 系列，每次真实 draw call 都递增计数器。这使 harness 与模型无关：不导出钩子的 GLM 与 Qwen 产物也被正确测量（Qwen 冒烟实验中 \texttt{drawCalls=4200}、\texttt{triangles=295500}、四个不同帧）。同一包装器还向修复循环提供文本诊断，因此反馈与门禁使用同一套测量，而非手写启发式。
+
+\paragraph{截断与输出控制。}
+DeepSeek 主端点把 \texttt{max\_tokens} 限制在 4096，长 three.js 产物会以 \texttt{finish\_reason=length} 截断。我们改用 beta 端点并追加 chat-prefix 续写，直到 HTML 闭合，且有固定上限（早期修复臂产出 107\,KB 未闭合文件后，把上限从 3 提升到 6）。续写按 trial 记录。这是工程前提而非研究结论：所有条件采用同一续写策略，因此比较仍然公平。
+
+\paragraph{案例研究：门禁抓到的失败与漏掉的失败。}
+两个例子说明为何需要两层测量。Step 1 重跑时，一个 DeepSeek 产物两次声明 \texttt{pedalMat}；Chromium 抛出 \texttt{Identifier 'pedalMat' has already been declared}，harness 正确记录 G1/G3 失败，而 G5（源码合规）仍通过。这是“诚实的失败”——代码语法合规但无法启动。相反，Step 3 有一个产物通过 G1--G5，但 \texttt{distinctFrames=1}：四张相位截图完全相同，场景是静态的；然而 G4 只检查模拟相机拖拽后像素是否变化，不检查自行车是否运动。人工评分暴露了门禁看不到的问题。harness 刻意不是质量裁判；它是证据收集器，让这类分歧可见并留存。
+
+%======================================================================
+\section{结果}
+%======================================================================
+
+\paragraph{Step 3：门禁 vs.\ 盲评分数。}
+自动层上，一次生成 8/9 通过、修复 9/9 通过；唯一的失败（\texttt{animal\_deepseek\_oneshot}，零截图）被修复救回。盲评层结果反转：成功 3/18，H1/H2 均值 1.82/5。DeepSeek 在 3/6 个 cell 成功（H2 3.40），GLM 与 Qwen 均无成功（H2 1.17）；一次生成 2/9（H2 1.88），修复 1/9（H2 1.78）。修复解决的是“能不能跑”，不是“画得对不对”。关键是，这次救回来自留存的动物变体而非开发 prompt，因此证据不构成循环论证。
+
+\begin{table}[H]
+\centering\footnotesize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}p{2.5cm}p{2.7cm}p{3.6cm}p{3.8cm}@{}}
+\toprule
+问题 & 自动层 & 盲评层 & 解读 \\
+\midrule
+S3 一次生成 vs.\ 修复 & 门禁 8/9 vs.\ 9/9 & 成功 2/9 vs.\ 1/9 & 修复只帮助启动 \\
+S4 反馈内容 & 像素代理失效 & 成功 1/47；恢复 37.5\% vs.\ 12.5\% & 救回 $\neq$ 画得好 \\
+S5 几何约束 & geo 0.88$\to$3.38/4 & H2 1.25$\to$2.13；成功 0/8$\to$2/8 & 不显著（$p{>}0.11$） \\
+S6 12 臂知识搜索 & G10$\approx$1，geo 3.38--4.00 & 全量 H2 1.25 $<$ 基线 1.50 & 全量契约被证伪 \\
+S7 极简视觉契约 & 代理饱和 & V 的 H2 2.10，但成功 1/10 & 满分帧 $\neq$ 稳定配方 \\
+\bottomrule
+\end{tabular}
+\caption{五个实验问题汇总。每一行是一项独立的匹配预算研究；所有视觉判断均来自盲评人工打分。}
+\label{tab:summary}
+\end{table}
+
+\paragraph{Step 4：反馈内容。}
+固定 prompt、模型与预算，只改变反馈策略，共六臂、信息量递增（\texttt{oneshot}、\texttt{error}、\texttt{diag}、\texttt{visual\_card}、\texttt{manifest}、\texttt{hybrid}）；48 个 cell／144 次调用。总体 H1 1.83／H2 1.72，成功 1/47。最好的 \texttt{manifest} 臂达到 2.25／2.00 与 1/8；信息更多的 \texttt{visual\_card} 与 \texttt{hybrid} 反而 H1 最低。结构化反馈把失败恢复率提高两倍（37.5\% vs.\ 12.5\%），但 \texttt{visual\_card} 兼具高恢复率与最低 H1——“被救回”和“画得好”是不同结果。五个像素启发式与人工分数的相关均 $|r|<0.26$。检查 47 张图揭示真实原因：锥形喙、硬堆叠穿透的部件、轮轴 x/y/z 使用不一致（128/28/8 次）。模型缺的是 3D 空间推理，不是反馈信息。
+
+\paragraph{Step 5：把干预移到生成阶段。}
+三臂：A 复用 Step 4 产物、无生成约束；B 在生成轮注入脚手架（命名锚点、\texttt{TubeGeometry} 脖颈、\texttt{LatheGeometry} 喙、共享运动学常量）；C 在修复轮给出精确几何断言指令。四条源码级断言 G6--G9 取代像素启发式。几何通过率从 0.88/4 升到 3.25/4（B）和 3.38/4（C）；G6 与 G9 从 0/8 升到 8/8；H1 1.88$\to$2.25；H2 1.25$\to$2.13／2.00；成功 0/8$\to$1/8 与 2/8。但置换检验不显著（$p=0.113$／$0.395$），geo--H2 相关仅 0.39（B/C 内 0.22）。一个 C 臂样本通过全部四条断言却只得 1／1，因为相机背对主体。几何断言不是视觉尺子。
+
+\paragraph{Step 6：搜索最佳 harness。}
+我们将网络上的 three.js 专业知识提炼为五份契约——K1 骨架、K2 坐标／层级、K3 几何／拓扑、K4 运动学、K5 相机／构图——并运行 12 臂（基线 E0、单模块 S1--S5、全量 F、留一 F1--F5）：96 个 cell／288 次调用、102 个盲评分数，含六个完全相同的隐藏锚点。全量契约被证伪：H2 随模块数单调下降（1.50$\to$1.93$\to$1.68$\to$1.25），全量注入（H2 1.25、成功 0/8）差于不注入（H2 1.50）。留一贡献几乎全为负：模块互相争夺 prompt 预算。冻结规则选出 S3（仅 K3）：H1 2.00／H2 2.13／成功 3/8，但 $p=0.4583$ 且 H2 方差最大——这是方向，不是赢家。自动代理饱和（geo 3.38--4.00、G10 $\approx$1、geo--H2 $r=0.28$）。
+
+\paragraph{Step 7：极简视觉契约。}
+从两个 4/5 样本中我们提取四个朴素特征——侧前方 3/4 视角且喙可见、主体大而居中、可见眼睛、脚踩在踏板上——写成一条简短文本契约 V。三臂 E0／V／K3，每臂 10 个全新样本。V 未达到预冻结判据（相对最佳对照 $\Delta$成功 $=-1$、$\Delta$H2 $=+0.40$，门槛是成功多 $\geq$2 且 H2 提高 $\geq$+0.5），因此不宣布赢家：E0 为 1.70／1.70 与 2/10，V 为 1.50／2.10 与 1/10，K3 为 1.60／1.60 与 0/10；置换检验 $p>0.52$。V 产生唯一一个 4/5 满分样本，但 H2 标准差最高（1.66），仍有 8/10 样本只得 1--2 分。评分者锚点逐字一致 0/3（H2 $r=0.50$），所以 0.4--0.5 的效应量级等同于评分噪声。
+
+\input{h2_trend_zh.tex}
+
+%======================================================================
+\section{失败与局限}
+%======================================================================
+
+\paragraph{门禁不等于质量。}
+一个 \texttt{distinctFrames=1} 的产物（四帧相同）通过 G1--G5，因为 G4 只检查相机运动；GLM 样本全部门禁通过，但鹈鹕像一颗灰色鸡蛋。另一个样本通过全部四条几何断言却只得 1／1，因为喙不可见。可运行性与视觉完整性是两个独立变量。
+
+\paragraph{自动代理作为优化目标会失效。}
+像素启发式从未超过 $|r|=0.26$；几何断言在臂内降到 0.22；G10 接近 1 饱和。代理是有用的诊断证据，但不能被优化——我们在不同代理族上三次观察到这一失效。
+
+\paragraph{盲评设计是效度约束。}
+H2 依赖任务类别，因此隐藏类别会造成系统性错配，而不是更难的测试。我们为此作废了一整轮评分。之后所有比较只在单个评分批次内有效：在 Step 5 重评同一批 Step 4 产物使 H2 降低 0.75，这是真实的批次漂移。
+
+\paragraph{统计范围。}
+所有步骤只用一名评分者，每臂 8--18 个样本；不声称跨评分者一致性。Step 7 锚点逐字一致 0/3，置换检验接近 0.5。因此 0.4--0.5 的效应只是方向性证据。9 个 cell 的 pilot 单独报告，从不并入正式结果；看到结果后没有修改任何分数或门禁阈值。
+
+\paragraph{我们刻意没有做的事。}
+A1 的最低要求——一次生成 vs.\ 修复、匹配预算、留存的动物／载具变体、自动加盲评 rubric、跨模型表格——在 Step 3 已完成。Step 4--7 是额外研究。我们不再加 Step 8：四个负结果已经回答问题，再加一臂也不会改变结论。更高价值的下一步是引入第二名评分者或 20 个以上样本，以提高测量分辨率。
+
+%======================================================================
+\section{结论}
+%======================================================================
+
+可复现的 harness 才是贡献：隔离执行、错误捕获、相位截图、相机重放、门禁与盲评构成一条能跨模型、跨留存变体成立的链条。实证发现是负面的，但有信息量。模型差异远大于条件差异（DeepSeek H2 3.40，GLM／Qwen 1.17）；修复提高启动率但不改善视觉协调；更多反馈信息、生成时几何约束、完整专家知识与极简视觉契约都无法稳定提升 H2。因此我们把 harness 与评估协议作为交付物，鹈鹕只是一个测试用例。
+
+\section*{作者贡献声明}
+作者设计了研究、实现了 harness 与全部实验运行器、执行生成与自动评估、构建盲评包并撰写报告。全部 H1／H2 分数由单一评分者给出；没有其他人员参与实验或写作。生成式 AI 工具按下方声明用作编程与写作助手。本工作为个人完成，课程之外无合作。
+
+\section*{生成式 AI 使用声明}
+生成式 AI 模型承担三个角色。\emph{研究对象：}DeepSeek \texttt{deepseek-chat}、GLM \texttt{glm-4.7-flash}、Qwen \texttt{qwen3-coder-flash} 在冻结 prompt 下生成全部 3D HTML 产物；其版本、端点与调用预算记录在 README 及每个 trial trace 中。\emph{编程助手：}LLM 协助编写和调试 harness 脚本与结果合并工具；所有生成代码都在本地针对真实模型输出执行，并用可执行测试（门禁、断言与 trial 重放）检查。\emph{写作助手：}LLM 协助起草和翻译文档及本报告；所有数字都与留存结果表交叉核对，作者审阅了每一条主张。没有任何模型被用作主视觉指标的唯一裁判：H1／H2 由盲评人工评分者给出。
+
+\section*{致谢}
+本文为香港中文大学（深圳）NLP 期末项目 Track A1（2026 年秋季），见 \url{https://nlp-course-cuhksz.github.io/final-project.html}。代码与产物：\url{https://github.com/zzzkite/nlp-a1-harness}。
+
+\begin{thebibliography}{9}
+\bibitem[Chen et al., 2021]{chen2021evaluating} M.~Chen 等. Evaluating large language models trained on code. \emph{arXiv:2107.03374}, 2021.
+\bibitem[Willison, 2025]{willison2025} S.~Willison. The pelican riding a bicycle benchmark. \url{https://simonwillison.net/2025/Jun/6/six-months-in-llms/}, 2025.
+\bibitem[Madaan et al., 2023]{madaan2023self} A.~Madaan 等. Self-refine: iterative refinement with self-feedback. \emph{NeurIPS}, 2023.
+\bibitem[Shinn et al., 2023]{shinn2023reflexion} N.~Shinn 等. Reflexion: language agents with verbal reinforcement learning. \emph{NeurIPS}, 2023.
+\bibitem[Zheng et al., 2023]{zheng2023judging} L.~Zheng 等. Judging LLM-as-a-judge with MT-bench and Chatbot Arena. \emph{NeurIPS}, 2023.
+\bibitem[Reiter, 2018]{reiter2018structured} E.~Reiter. A structured review of the validity of BLEU. \emph{Computational Linguistics}, 44(3):393--408, 2018.
+\end{thebibliography}
+
+\end{document}
