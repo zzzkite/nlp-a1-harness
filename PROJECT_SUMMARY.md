@@ -192,6 +192,7 @@
 | `step5/` | Step 5 约束式几何实验：三臂 24 cell / 48 新调用；自动断言、24 样本盲评与 `CONCLUSION.md` |
 | `step6/` | Step 6 最佳 harness 搜索：5 个专家知识契约、12 臂 96 cell / 288 calls、102 份盲评（含 6 锚点）；`CONCLUSION.md`、`out/blind_results.md` |
 | `step7/` | Step 7 高分模板视觉契约：三臂 30 cell / 90 calls、33 份盲评（含 3 锚点）；`CONCLUSION.md`、`prompts/V_visual.txt`、`out/blind_results.md` |
+| `RESULT.md` | 合并研究成果（英文在前、中文在后）：研究问题、七步脉络、结果一览、九条结论、范围与下一步 |
 | `README.md` | 顶层双语说明（英文在前、中文在后）：环境、密钥、复现命令、核心结果、交付物索引 |
 | `.gitignore` / `step1/.env.example` | 排除密钥与依赖二进制；`.env.example` 为不含真实密钥的配置模板 |
 | `PROJECT_SUMMARY.md` | 本文件 |
