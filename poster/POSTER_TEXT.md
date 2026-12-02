@@ -58,13 +58,13 @@ Each cell gets exactly three model calls: one-shot = three independent samples (
 
 ## Results  (right-middle box; template has two evaluation heatmaps + a conclusion paragraph)
 
-`[FIGURE 5 — replace the two heatmaps with the three result charts from the report: (a) gates vs blind success, (b) H2 by model with success counts, (c) H1/H2 across arms. Source: report/gates_vs_success_plot.tex, cross_model_plot.tex, h2_trend.tex — or render them to PNG and place here. These are the same figures added to the 6-page report.]`
+`[FIGURE 5 — replace the two heatmaps with the three ready-to-paste PNGs in report/figure/: (a) gates_vs_success.png (8/9 & 9/9 gates vs 2/9 & 1/9 blind success), (b) h2_by_model.png (DeepSeek 3.40 vs GLM/Qwen 1.17, success in parentheses), (c) h1_h2_across_arms.png (H1/H2 across 11 arms). Same data as the 6-page report, rendered poster-style.]`
 
-**Step 3 — the main comparison.** At the automated layer one-shot passes 8/9 and repair 9/9; the single failure is rescued by repair. At the blind layer the result reverses: success 3/18, mean H1/H2 1.82/5. DeepSeek succeeds in 3/6 cells (H2 3.40) while GLM and Qwen succeed in none (H2 1.17). One-shot scores 2/9 (H2 1.88) versus repair 1/9 (H2 1.78). Repair fixes "can it run," not "does it look right."
+**Step 3 — main result.** Gates and blind success diverge: automated checks pass in 17/18 cells, yet only 3/18 succeed under blind scoring. Repair fixes "can it run," not "does it look right"; model differences dwarf condition differences.
 
-**Steps 4–7 — four follow-ups, one conclusion.** Feedback wording, generation-time geometry constraints, full expert knowledge, and a minimal visual contract were each tested at matched budget. Geometry pass rate rose 0.88 → 3.38/4, but the correlation with H2 was only 0.39 (0.22 within arms); the full expert contract scored *below* its own baseline (H2 1.25 vs 1.50); the best single intervention reached only ≈2.1/5 with permutation p > 0.45. Automatic proxies saturate (geo 3.38–4.00, G10 ≈ 1). Blind scoring noise (0/3 anchor agreement in Step 7) is the same size as the effects we measured.
+**Steps 4–7 — follow-ups.** Four harness variants (feedback wording, geometry constraints, full expert knowledge, minimal visual contract) were tested at matched budget. None stably raised the primary metric: geometry and proxy scores improved while blind H2 did not, the full expert contract scored below its own baseline, and blind-scoring noise matched the effect sizes.
 
-**Conclusion.** The deliverable is a reproducible, model-agnostic harness — isolated execution, error capture, phase frames, camera replay, gates, and blind rubric — that survives cross-model and held-out testing. The empirical finding is negative but clear: model differences dwarf condition differences, repair improves launch rate but not coordination, and no harness variant stably raises visual quality. The pelican is one test case.
+**Conclusion.** The deliverable is a reproducible, model-agnostic harness — isolated execution, error capture, phase frames, camera replay, gates, and a blind rubric — that survives cross-model and held-out testing. The finding is clear: model identity dominates, repair improves launch but not coordination, and no harness variant stably raises visual quality. The pelican is one test case.
 
 ---
 
@@ -74,7 +74,7 @@ Each cell gets exactly three model calls: one-shot = three independent samples (
 - Keep the template's yellow section headers (Introduction / Methodology / Motivation / Results), purple header/footer bars, and CUHK-SZ logo.
 - The template's bottom-center website row (HuatuoGPT Demo / Github) → replace with the GitHub repo URL and, if you have one, a demo/result page.
 - All numbers above are cross-checked against `RESULT.md` and the 6-page report `report/main.pdf`. Do not change a number without re-checking those files.
-- Ready-to-paste figures are in `poster/figures/*.png` (rendered at 2× for crisp printing). Methodology: `methodology_pipeline.png`, `methodology_two_layers.png`, `methodology_budget_table.png`. Motivation: `motivation_conflation.png`, `motivation_layer_table.png`. Source HTML + renderer: `poster/figures/figures.html`, `render.mjs`. The three pelican screenshots belong in Introduction (already placed); no QR codes needed.
+- Ready-to-paste figures: `poster/figures/*.png` (Methodology + Motivation) and `report/figure/*.png` (Results), all rendered at 2× for crisp printing. Methodology: `methodology_pipeline.png`, `methodology_two_layers.png`, `methodology_budget_table.png`. Motivation: `motivation_conflation.png`, `motivation_layer_table.png`. Results: `gates_vs_success.png`, `h2_by_model.png`, `h1_h2_across_arms.png`. Source HTML + renderer: `poster/figures/figures.html`, `poster/figures/render.mjs`, `report/figure/results.html`, `report/figure/render.mjs`. The three pelican screenshots belong in Introduction (already placed); no QR codes needed.
 
 ---
 ---
@@ -139,13 +139,13 @@ harness 把"能不能跑"与"画得对不对"分开。在页面脚本运行前�
 
 ## Results（右中框；模板是两张评测热力图 + 一段结论）
 
-`[配图 5 — 把两张热力图换成报告里的三张结果图：(a) 门禁 vs 盲评成功，(b) 各模型 H2 及成功数，(c) 各臂 H1/H2。来源：report/gates_vs_success_plot.tex、cross_model_plot.tex、h2_trend.tex——或渲染成 PNG 放这里。与 6 页报告里新增的是同一批图。]`
+`[配图 5 — 把两张热力图换成 report/figure/ 下三张可直接粘贴的 PNG：(a) gates_vs_success.png（门禁 8/9、9/9 对盲评成功 2/9、1/9），(b) h2_by_model.png（DeepSeek 3.40 对 GLM/Qwen 1.17，括号为成功数），(c) h1_h2_across_arms.png（11 个臂的 H1/H2）。数据与 6 页报告一致，海报风格重绘。]`
 
-**Step 3 — 主对照。** 自动层：一次生成 8/9 通过、修复 9/9 通过，唯一失败被修复救回。盲评层结果反转：成功 3/18，H1/H2 均值 1.82/5。DeepSeek 在 3/6 个 cell 成功（H2 3.40），GLM 与 Qwen 均无成功（H2 1.17）。一次生成 2/9（H2 1.88），修复 1/9（H2 1.78）。修复解决"能不能跑"，不解决"画得对不对"。
+**Step 3 — 主结果。** 门禁与盲评结果背离：自动检查在 17/18 个 cell 通过，但盲评成功只有 3/18。修复解决"能不能跑"，不解决"画得对不对"；模型差异远大于条件差异。
 
-**Step 4–7 — 四项后续，一个结论。** 反馈话术、生成时几何约束、全量专家知识、极简视觉契约，各自在匹配预算下测试。几何通过率从 0.88 升到 3.38/4，但与 H2 的相关只有 0.39（臂内 0.22）；全量专家契约得分**低于**自身基线（H2 1.25 对 1.50）；最好的单臂干预也仅约 2.1/5，置换检验 p > 0.45。自动代理饱和（geo 3.38–4.00、G10 ≈ 1）。盲评噪声（Step 7 锚点 0/3 逐字一致）与我们测出的效应同量级。
+**Steps 4–7 — 后续实验。** 在匹配预算下测试了四种 harness 变体（反馈话术、几何约束、全量专家知识、极简视觉契约）。没有一种能稳定提升主指标：几何与代理分数上升，但盲评 H2 没有；全量专家契约得分低于自身基线；盲评噪声与测出的效应同量级。
 
-**结论。** 交付物是一个可复现、与模型无关的 harness——隔离执行、错误捕获、相位帧、相机重放、门禁、盲评 rubric——经得起跨模型与留存变体测试。实证发现是负面的但清楚：模型差异远大于条件差异，修复提升启动率却不提升协调度，没有任何 harness 变体能稳定提升视觉质量。鹈鹕只是一个测试用例。
+**结论。** 交付物是一个可复现、与模型无关的 harness——隔离执行、错误捕获、相位帧、相机重放、门禁、盲评 rubric——经得起跨模型与留存变体测试。发现清楚：模型身份主导结果，修复提升启动率却不提升协调度，没有任何 harness 变体能稳定提升视觉质量。鹈鹕只是一个测试用例。
 
 ---
 
@@ -155,4 +155,4 @@ harness 把"能不能跑"与"画得对不对"分开。在页面脚本运行前�
 - 保留模板的黄色分区标题（Introduction / Methodology / Motivation / Results）、紫色页眉页脚条、CUHK-SZ 校徽。
 - 模板底部中间的网站行（HuatuoGPT Demo / Github）→ 换成 GitHub 仓库 URL，如有 demo/结果页也一并放上。
 - 上面所有数字都与 `RESULT.md` 和 6 页报告 `report/main.pdf` 交叉核对过。改数字前务必回查这两份文件。
-- 可直接粘贴的图在 `poster/figures/*.png`（2× 分辨率，打印清晰）。Methodology：`methodology_pipeline.png`、`methodology_two_layers.png`、`methodology_budget_table.png`；Motivation：`motivation_conflation.png`、`motivation_layer_table.png`。源文件：`poster/figures/figures.html`、`render.mjs`。三张鹈鹕截图放 Introduction（已放好）；不需要二维码。
+- 可直接粘贴的图：`poster/figures/*.png`（Methodology + Motivation）和 `report/figure/*.png`（Results），均为 2× 分辨率，打印清晰。Methodology：`methodology_pipeline.png`、`methodology_two_layers.png`、`methodology_budget_table.png`；Motivation：`motivation_conflation.png`、`motivation_layer_table.png`；Results：`gates_vs_success.png`、`h2_by_model.png`、`h1_h2_across_arms.png`。源文件：`poster/figures/figures.html`、`render.mjs`，`report/figure/results.html`、`render.mjs`。三张鹈鹕截图放 Introduction（已放好）；不需要二维码。
