@@ -30,7 +30,7 @@ In this project we study how to measure browser-generated 3D scenes, not how to 
 
 ## Methodology  (≈ template's 180 words; top-right box, under the existing flow-diagram slot)
 
-`[FIGURE 2 — the template's method flow diagram slot. Replace with a simple pipeline: Frozen prompt → 3 model calls (matched budget) → isolated browser + WebGL hook → gates G1–G10 and 5 screenshots → blind pack (hide model/condition) → H1/H2 → success rule. Use the same yellow/Box style as the template.]`
+`[FIGURE 2 — the template's method flow diagram slot. Ready-to-paste PNGs in poster/figures/ (template-matched yellow/purple style): methodology_pipeline.png (7-step flow), methodology_two_layers.png (mind map: automated gates vs blind human), methodology_budget_table.png (one-shot vs repair budget). Pick one or two that fit the slot.]`
 
 **I. Two measurement layers.**
 The harness separates "can it run" from "does it look right." Before page scripts run, `addInitScript` wraps WebGL `drawElements`/`drawArrays`, so no model-side hook is needed. Gates G1–G5 check launch, console/page errors, real rendering, controls, and source compliance (no SVG, 2D canvas, external models, or prerendered animation). Later studies add four source-level geometry assertions (G6–G9) and a camera-motion proxy (G10). Each artifact yields four phase frames plus one camera replay — the five screenshots the rubric describes. Human scoring is blind to model, condition, and sample but reveals the task category: a skateboard has no pedals and a unicycle has one wheel, so hiding the category makes H2 undefined.
@@ -42,7 +42,7 @@ Each cell gets exactly three model calls: one-shot = three independent samples (
 
 ## Motivation  (left-middle box; template has a screenshot + a comparison table + two QR codes)
 
-`[FIGURE 3 — replace the template's Chinese chat screenshot with a "gates pass, picture fails" panel: three sample frames with their gate/score labels, e.g. (a) grey-egg pelican: G1–G5 pass, H2 1; (b) distinctFrames=1 static scene: G1–G5 pass; (c) four assertions pass but camera faces away: H1 1 / H2 1. Use `report/figures/pelican_bicycle_low.png` for one of them.]`
+`[FIGURE 3 — replace the template's Chinese chat screenshot with a conceptual diagram: motivation_conflation.png ("one screenshot" → three questions: launch / recognizable / coordinated). No pelican screenshot needed here — the Introduction already has those.]`
 
 **Why a harness, not a screenshot?** Generated HTML is executable code, not a picture. One screenshot conflates three properties — whether it launches, renders a recognizable scene, and coordinates motion. Our harness separates them. It caught a duplicated `pedalMat` declaration that raised a page error (G1/G3 fail, G5 still passes), and later a sample with four identical frames that passed all launch gates. Screenshot-only review misses both.
 
@@ -52,7 +52,7 @@ Each cell gets exactly three model calls: one-shot = three independent samples (
 | Blind human H1/H2 | identifiability, coordination | 3/18 success |
 | Automatic proxies | pixel / geometry / camera | saturate or r < 0.26 |
 
-`[FIGURE 4 — replace the two QR codes with: (left) QR to the GitHub repo https://github.com/zzzkite/nlp-a1-harness, label "Code + harness"; (right) QR to the stored results `RESULT.md` or a demo page, label "Full results". If you cannot generate QR codes, just print the two URLs.]`
+`[FIGURE 4 — replace the template's comparison table with motivation_layer_table.png (three layers: automated gates 17/18 pass, blind human 3/18 success, proxies saturate). No QR codes needed — print the repo URL https://github.com/zzzkite/nlp-a1-harness as plain text in the footer instead.]`
 
 ---
 
@@ -74,6 +74,7 @@ Each cell gets exactly three model calls: one-shot = three independent samples (
 - Keep the template's yellow section headers (Introduction / Methodology / Motivation / Results), purple header/footer bars, and CUHK-SZ logo.
 - The template's bottom-center website row (HuatuoGPT Demo / Github) → replace with the GitHub repo URL and, if you have one, a demo/result page.
 - All numbers above are cross-checked against `RESULT.md` and the 6-page report `report/main.pdf`. Do not change a number without re-checking those files.
+- Ready-to-paste figures are in `poster/figures/*.png` (rendered at 2× for crisp printing). Methodology: `methodology_pipeline.png`, `methodology_two_layers.png`, `methodology_budget_table.png`. Motivation: `motivation_conflation.png`, `motivation_layer_table.png`. Source HTML + renderer: `poster/figures/figures.html`, `render.mjs`. The three pelican screenshots belong in Introduction (already placed); no QR codes needed.
 
 ---
 ---
@@ -110,7 +111,7 @@ Each cell gets exactly three model calls: one-shot = three independent samples (
 
 ## Methodology（约 180 词，右上框，放在模板流程图槽下方）
 
-`[配图 2 — 模板的方法流程图槽。替换为一条简单流水线：冻结 prompt → 3 次模型调用（匹配预算）→ 隔离浏览器 + WebGL 插桩 → 门禁 G1–G10 与 5 张截图 → 盲评包（隐藏模型/条件）→ H1/H2 → success 判据。沿用模板的黄色/方框样式。]`
+`[配图 2 — 模板的方法流程图槽。poster/figures/ 下已备好可直接粘贴的 PNG（沿用模板黄/紫配色）：methodology_pipeline.png（7 步流程）、methodology_two_layers.png（思维导图：自动门禁 vs 人工盲评）、methodology_budget_table.png（一次生成 vs 修复的预算对照）。按槽位大小选一两张。]`
 
 **I. 两层测量。**
 harness 把"能不能跑"与"画得对不对"分开。在页面脚本运行前，`addInitScript` 包装 WebGL 的 `drawElements`/`drawArrays`，因此不需要模型侧埋点。门禁 G1–G5 检查启动、console/page 错误、真实渲染、控件、源码合规（不用 SVG、2D canvas、外部模型、预渲染动画）。后续研究增加四条源码级几何断言（G6–G9）和一个相机运动代理（G10）。每个产物产出四张相位帧加一张相机重放——即 rubric 描述的五张截图。人工评分对模型、条件、样本盲，但**显示任务类别**：滑板没有踏板、独轮车只有一个轮，隐藏类别会让 H2 无法定义。
@@ -122,7 +123,7 @@ harness 把"能不能跑"与"画得对不对"分开。在页面脚本运行前�
 
 ## Motivation（左中框；模板是一张截图 + 一个对比表 + 两个二维码）
 
-`[配图 3 — 把模板的中文对话截图换成"门禁过了但画错了"面板：三张样本帧及其门禁/分数标签，例如 (a) 灰蛋鹈鹕：G1–G5 通过、H2 1；(b) distinctFrames=1 静态场景：G1–G5 通过；(c) 四条断言全过但相机背对：H1 1 / H2 1。其中一张可用 `report/figures/pelican_bicycle_low.png`。]`
+`[配图 3 — 把模板的中文对话截图换成概念图 motivation_conflation.png（"一张截图" → 三个问题：能否启动 / 是否可辨认 / 运动是否协调）。这里不再用鹈鹕截图，Introduction 里已经放了。]`
 
 **为什么要 harness，不要截图？** 生成的 HTML 是可执行代码，不是图片。一张截图会把三件事混在一起——能否启动、能否渲染出可辨认的场景、能否协调运动。我们的 harness 把它们分开。它抓到过 `pedalMat` 重复声明触发页面错误（G1/G3 失败、G5 仍通过），也抓到过四帧完全相同却通过全部启动门禁的样本。只看截图会漏掉这两类。
 
@@ -132,7 +133,7 @@ harness 把"能不能跑"与"画得对不对"分开。在页面脚本运行前�
 | 人工盲评 H1/H2 | 可辨识度、协调度 | 3/18 成功 |
 | 自动代理 | 像素 / 几何 / 相机 | 饱和或 r < 0.26 |
 
-`[配图 4 — 把两个二维码换成：左）GitHub 仓库 https://github.com/zzzkite/nlp-a1-harness 的二维码，标签 "Code + harness"；右）结果存档 `RESULT.md` 或 demo 页的二维码，标签 "Full results"。若不便生成二维码，直接打印两个 URL。]`
+`[配图 4 — 把模板的对比表换成 motivation_layer_table.png（三层：自动门禁 17/18 通过、人工盲评 3/18 成功、代理饱和）。不需要二维码——仓库地址 https://github.com/zzzkite/nlp-a1-harness 直接以纯文本放在页脚即可。]`
 
 ---
 
@@ -154,3 +155,4 @@ harness 把"能不能跑"与"画得对不对"分开。在页面脚本运行前�
 - 保留模板的黄色分区标题（Introduction / Methodology / Motivation / Results）、紫色页眉页脚条、CUHK-SZ 校徽。
 - 模板底部中间的网站行（HuatuoGPT Demo / Github）→ 换成 GitHub 仓库 URL，如有 demo/结果页也一并放上。
 - 上面所有数字都与 `RESULT.md` 和 6 页报告 `report/main.pdf` 交叉核对过。改数字前务必回查这两份文件。
+- 可直接粘贴的图在 `poster/figures/*.png`（2× 分辨率，打印清晰）。Methodology：`methodology_pipeline.png`、`methodology_two_layers.png`、`methodology_budget_table.png`；Motivation：`motivation_conflation.png`、`motivation_layer_table.png`。源文件：`poster/figures/figures.html`、`render.mjs`。三张鹈鹕截图放 Introduction（已放好）；不需要二维码。
