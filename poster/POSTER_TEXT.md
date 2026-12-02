@@ -60,11 +60,7 @@ Each cell gets exactly three model calls: one-shot = three independent samples (
 
 `[FIGURE 5 — replace the two heatmaps with the three ready-to-paste PNGs in report/figure/: (a) gates_vs_success.png (8/9 & 9/9 gates vs 2/9 & 1/9 blind success), (b) h2_by_model.png (DeepSeek 3.40 vs GLM/Qwen 1.17, success in parentheses), (c) h1_h2_across_arms.png (H1/H2 across 11 arms). Same data as the 6-page report, rendered poster-style.]`
 
-**Step 3 — main result.** Gates and blind success diverge: automated checks pass in 17/18 cells, yet only 3/18 succeed under blind scoring. Repair fixes "can it run," not "does it look right"; model differences dwarf condition differences.
-
-**Steps 4–7 — follow-ups.** Four harness variants (feedback wording, geometry constraints, full expert knowledge, minimal visual contract) were tested at matched budget. None stably raised the primary metric: geometry and proxy scores improved while blind H2 did not, the full expert contract scored below its own baseline, and blind-scoring noise matched the effect sizes.
-
-**Conclusion.** The deliverable is a reproducible, model-agnostic harness — isolated execution, error capture, phase frames, camera replay, gates, and a blind rubric — that survives cross-model and held-out testing. The finding is clear: model identity dominates, repair improves launch but not coordination, and no harness variant stably raises visual quality. The pelican is one test case.
+**Conclusion.** The deliverable is a reproducible, model-agnostic harness — isolated execution, error capture, phase frames, camera replay, gates, and a blind rubric — that survives cross-model and held-out testing. Our experiments yield one clear finding: automated gates pass in 17/18 cells but blind success is only 3/18 — repair fixes "can it run," not "does it look right," and model identity dominates condition. Four further variants (feedback wording, geometry constraints, full expert knowledge, minimal visual contract) all failed to stably raise the primary metric: geometry and proxy scores improved while blind coordination did not, the full expert contract fell below its own baseline, and blind-scoring noise matched the effect sizes. The pelican is one test case.
 
 ---
 
@@ -141,11 +137,7 @@ harness 把"能不能跑"与"画得对不对"分开。在页面脚本运行前�
 
 `[配图 5 — 把两张热力图换成 report/figure/ 下三张可直接粘贴的 PNG：(a) gates_vs_success.png（门禁 8/9、9/9 对盲评成功 2/9、1/9），(b) h2_by_model.png（DeepSeek 3.40 对 GLM/Qwen 1.17，括号为成功数），(c) h1_h2_across_arms.png（11 个臂的 H1/H2）。数据与 6 页报告一致，海报风格重绘。]`
 
-**Step 3 — 主结果。** 门禁与盲评结果背离：自动检查在 17/18 个 cell 通过，但盲评成功只有 3/18。修复解决"能不能跑"，不解决"画得对不对"；模型差异远大于条件差异。
-
-**Steps 4–7 — 后续实验。** 在匹配预算下测试了四种 harness 变体（反馈话术、几何约束、全量专家知识、极简视觉契约）。没有一种能稳定提升主指标：几何与代理分数上升，但盲评 H2 没有；全量专家契约得分低于自身基线；盲评噪声与测出的效应同量级。
-
-**结论。** 交付物是一个可复现、与模型无关的 harness——隔离执行、错误捕获、相位帧、相机重放、门禁、盲评 rubric——经得起跨模型与留存变体测试。发现清楚：模型身份主导结果，修复提升启动率却不提升协调度，没有任何 harness 变体能稳定提升视觉质量。鹈鹕只是一个测试用例。
+**结论。** 交付物是一个可复现、与模型无关的 harness——隔离执行、错误捕获、相位帧、相机重放、门禁、盲评 rubric——经得起跨模型与留存变体测试。所有实验得到一个清楚的发现：自动门禁在 17/18 个 cell 通过，但盲评成功只有 3/18——修复解决"能不能跑"，不解决"画得对不对"，且模型身份主导条件差异。四种后续变体（反馈话术、几何约束、全量专家知识、极简视觉契约）都未能稳定提升主指标：几何与代理分数上升，但盲评协调度没有；全量专家契约低于自身基线；盲评噪声与测出的效应同量级。鹈鹕只是一个测试用例。
 
 ---
 
