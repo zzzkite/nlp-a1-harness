@@ -58,7 +58,7 @@ Each cell gets exactly three model calls: one-shot = three independent samples (
 
 ## Results  (right-middle box; template has two evaluation heatmaps + a conclusion paragraph)
 
-`[FIGURE 5 — replace the two heatmaps with the three ready-to-paste PNGs in report/figure/: (a) gates_vs_success.png (8/9 & 9/9 gates vs 2/9 & 1/9 blind success), (b) h2_by_model.png (DeepSeek 3.40 vs GLM/Qwen 1.17, success in parentheses), (c) h1_h2_across_arms.png (H1/H2 across 11 arms). Same data as the 6-page report, rendered poster-style.]`
+`[FIGURE 5 — replace the two heatmaps with the three ready-to-paste PNGs in poster/figures/: (a) gates_vs_success.png (8/9 & 9/9 gates vs 2/9 & 1/9 blind success), (b) h2_by_model.png (DeepSeek 3.40 vs GLM/Qwen 1.17, success in parentheses), (c) h1_h2_across_arms.png (H1/H2 across 11 arms). Same data as the 6-page report, rendered poster-style.]`
 
 **Conclusion.** The deliverable is a reproducible, model-agnostic harness — isolated execution, error capture, phase frames, camera replay, gates, and a blind rubric — that survives cross-model and held-out testing. Our experiments yield one clear finding: automated gates pass in 17/18 cells but blind success is only 3/18 — repair fixes "can it run," not "does it look right," and model identity dominates condition. Four further variants (feedback wording, geometry constraints, full expert knowledge, minimal visual contract) all failed to stably raise the primary metric: geometry and proxy scores improved while blind coordination did not, the full expert contract fell below its own baseline, and blind-scoring noise matched the effect sizes. The pelican is one test case.
 
@@ -70,7 +70,7 @@ Each cell gets exactly three model calls: one-shot = three independent samples (
 - Keep the template's yellow section headers (Introduction / Methodology / Motivation / Results), purple header/footer bars, and CUHK-SZ logo.
 - The template's bottom-center website row (HuatuoGPT Demo / Github) → replace with the GitHub repo URL and, if you have one, a demo/result page.
 - All numbers above are cross-checked against `RESULT.md` and the 6-page report `report/main.pdf`. Do not change a number without re-checking those files.
-- Ready-to-paste figures: `poster/figures/*.png` (Methodology + Motivation) and `report/figure/*.png` (Results), all rendered at 2× for crisp printing. Methodology: `methodology_pipeline.png`, `methodology_two_layers.png`, `methodology_budget_table.png`. Motivation: `motivation_conflation.png`, `motivation_layer_table.png`. Results: `gates_vs_success.png`, `h2_by_model.png`, `h1_h2_across_arms.png`. Source HTML + renderer: `poster/figures/figures.html`, `poster/figures/render.mjs`, `report/figure/results.html`, `report/figure/render.mjs`. The three pelican screenshots belong in Introduction (already placed); no QR codes needed.
+- Ready-to-paste figures: `poster/figures/*.png` (Methodology + Motivation) and `poster/figures/*.png` (Results), all rendered at 2× for crisp printing. Methodology: `methodology_pipeline.png`, `methodology_two_layers.png`, `methodology_budget_table.png`. Motivation: `motivation_conflation.png`, `motivation_layer_table.png`. Results: `gates_vs_success.png`, `h2_by_model.png`, `h1_h2_across_arms.png`. Source HTML + renderer: `poster/figures/figures.html`, `poster/figures/results.html`, and a single `poster/figures/render.mjs` that renders all eight figures. The three pelican screenshots belong in Introduction (already placed); no QR codes needed.
 
 ---
 ---
@@ -135,7 +135,7 @@ harness 把"能不能跑"与"画得对不对"分开。在页面脚本运行前�
 
 ## Results（右中框；模板是两张评测热力图 + 一段结论）
 
-`[配图 5 — 把两张热力图换成 report/figure/ 下三张可直接粘贴的 PNG：(a) gates_vs_success.png（门禁 8/9、9/9 对盲评成功 2/9、1/9），(b) h2_by_model.png（DeepSeek 3.40 对 GLM/Qwen 1.17，括号为成功数），(c) h1_h2_across_arms.png（11 个臂的 H1/H2）。数据与 6 页报告一致，海报风格重绘。]`
+`[配图 5 — 把两张热力图换成 poster/figures/ 下三张可直接粘贴的 PNG：(a) gates_vs_success.png（门禁 8/9、9/9 对盲评成功 2/9、1/9），(b) h2_by_model.png（DeepSeek 3.40 对 GLM/Qwen 1.17，括号为成功数），(c) h1_h2_across_arms.png（11 个臂的 H1/H2）。数据与 6 页报告一致，海报风格重绘。]`
 
 **结论。** 交付物是一个可复现、与模型无关的 harness——隔离执行、错误捕获、相位帧、相机重放、门禁、盲评 rubric——经得起跨模型与留存变体测试。所有实验得到一个清楚的发现：自动门禁在 17/18 个 cell 通过，但盲评成功只有 3/18——修复解决"能不能跑"，不解决"画得对不对"，且模型身份主导条件差异。四种后续变体（反馈话术、几何约束、全量专家知识、极简视觉契约）都未能稳定提升主指标：几何与代理分数上升，但盲评协调度没有；全量专家契约低于自身基线；盲评噪声与测出的效应同量级。鹈鹕只是一个测试用例。
 
@@ -147,4 +147,4 @@ harness 把"能不能跑"与"画得对不对"分开。在页面脚本运行前�
 - 保留模板的黄色分区标题（Introduction / Methodology / Motivation / Results）、紫色页眉页脚条、CUHK-SZ 校徽。
 - 模板底部中间的网站行（HuatuoGPT Demo / Github）→ 换成 GitHub 仓库 URL，如有 demo/结果页也一并放上。
 - 上面所有数字都与 `RESULT.md` 和 6 页报告 `report/main.pdf` 交叉核对过。改数字前务必回查这两份文件。
-- 可直接粘贴的图：`poster/figures/*.png`（Methodology + Motivation）和 `report/figure/*.png`（Results），均为 2× 分辨率，打印清晰。Methodology：`methodology_pipeline.png`、`methodology_two_layers.png`、`methodology_budget_table.png`；Motivation：`motivation_conflation.png`、`motivation_layer_table.png`；Results：`gates_vs_success.png`、`h2_by_model.png`、`h1_h2_across_arms.png`。源文件：`poster/figures/figures.html`、`render.mjs`，`report/figure/results.html`、`render.mjs`。三张鹈鹕截图放 Introduction（已放好）；不需要二维码。
+- 可直接粘贴的图：`poster/figures/*.png`（Methodology + Motivation）和 `poster/figures/*.png`（Results），均为 2× 分辨率，打印清晰。Methodology：`methodology_pipeline.png`、`methodology_two_layers.png`、`methodology_budget_table.png`；Motivation：`motivation_conflation.png`、`motivation_layer_table.png`；Results：`gates_vs_success.png`、`h2_by_model.png`、`h1_h2_across_arms.png`。源文件：`poster/figures/figures.html`、`poster/figures/results.html`，以及一个渲染全部 8 张图的 `poster/figures/render.mjs`。三张鹈鹕截图放 Introduction（已放好）；不需要二维码。
