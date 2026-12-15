@@ -3,8 +3,10 @@
 > CUHKSZ NLP Final Project · Track A1 — *From one sentence to an interactive 3D world: a procedural pelican on a bicycle and a hand-built harness*
 >
 > **Research contribution: the harness and evaluation protocol. The pelican is only the test case.**
+>
+> **Headline: automated gates pass in 17/18 cells, but blind human scoring finds only 3/18 successes.**
 
-This repository contains a fully reproducible pipeline that turns a single sentence (`Create a polished, interactive three.js scene of a pelican riding a bicycle`) into a runnable single-file HTML, executes it in an isolated headless browser, captures errors and multi-phase screenshots, replays a camera interaction, and scores the result with automated gates plus a human blind rubric. On top of the A1-required experiment (Step 3), six further studies (Steps 4–7) probe what kind of feedback and constraints actually improve visual quality.
+This repository contains a fully reproducible pipeline that turns a single sentence (`Create a polished, interactive three.js scene of a pelican riding a bicycle`) into a runnable single-file HTML, executes it in an isolated headless browser, captures errors and multi-phase screenshots, replays a camera interaction, and scores the result with automated gates plus a human blind rubric. On top of the A1-required experiment (Step 3), four further studies (Steps 4–7) probe what kind of feedback and constraints actually improve visual quality.
 
 ---
 
@@ -21,7 +23,7 @@ This repository contains a fully reproducible pipeline that turns a single sente
 | Path | Contents |
 |---|---|
 | `a1-mini-demo/` | **Canonical harness runtime** used by Step 1–3 (`runner.mjs` browser executor, `generate.mjs` mock generator); originally the minimal demo |
-| `package.json`, `scripts/setup.mjs` | Root npm scripts (`setup`, `smoke`, `step3`, `verify:paths`) and one-command environment bootstrap with a path guard |
+| `package.json`, `scripts/setup.mjs` | Root npm scripts (`setup`, `smoke`, `step3`, `step3:collect`, `repro:main`, `verify:paths`) and one-command environment bootstrap with a path guard |
 | `step1/` | Frozen prompt (SHA-256 `5716dd82…`) and rubric, API smoke test |
 | `step2/` | Correction of "rendered evidence" to structured text diagnostics; repair-loop validation |
 | `step3/` | **A1 main experiment**: 18-cell matrix (3 prompts × 3 models × 2 conditions), trials, blind pack, results tables |
@@ -62,6 +64,14 @@ Copy `step1/.env.example` to the three files above and fill in your own keys. **
 ## 5. Reproducing the experiments
 
 All commands run from the repository root. Existing artifacts are skipped unless `--force` is set, so re-runs are cheap and idempotent.
+
+One command reproduces the main table (after the three `.env*` files are filled in):
+
+```bash
+npm run repro:main     # npm run setup && npm run step3 && npm run step3:collect
+```
+
+The individual steps:
 
 ```bash
 # Step 1 — smoke test with the frozen prompt
@@ -124,6 +134,8 @@ The same pattern applies to `step3/`, `step5/`, and `step6/`.
 > 香港中文大学（深圳）NLP 期末项目 · Track A1 — *从一句话到交互式 3D 世界：程序化生成的骑车鹈鹕与手工搭建的 harness*
 >
 > **研究贡献是 harness 与评测协议；鹈鹕只是测试用例。**
+>
+> **核心数字：自动门禁在 17/18 个 cell 通过，但盲评人工打分只认定 3/18 成功。**
 
 本仓库包含一套完整可复现的流程：把一句话（`Create a polished, interactive three.js scene of a pelican riding a bicycle`）变成可运行的单文件 HTML，在隔离的无头浏览器中执行，捕获错误与多相位截图，回放相机交互，并用自动门禁加人工盲评细则打分。在 A1 要求的主实验（Step 3）之外，还有六步研究（Step 4–7）追问"怎样的反馈与约束才能真正提升画面质量"。
 
@@ -140,7 +152,7 @@ The same pattern applies to `step3/`, `step5/`, and `step6/`.
 | 路径 | 内容 |
 |---|---|
 | `a1-mini-demo/` | **正式 harness 运行时**，Step 1–3 共用（`runner.mjs` 浏览器执行器、`generate.mjs` mock 生成器）；最初是最小 demo |
-| `package.json`、`scripts/setup.mjs` | 根级 npm 脚本（`setup`、`smoke`、`step3`、`verify:paths`）与一键环境 bootstrap，含路径守卫 |
+| `package.json`、`scripts/setup.mjs` | 根级 npm 脚本（`setup`、`smoke`、`step3`、`step3:collect`、`repro:main`、`verify:paths`）与一键环境 bootstrap，含路径守卫 |
 | `step1/` | 冻结的 prompt（SHA-256 `5716dd82…`）与 rubric，API 冒烟测试 |
 | `step2/` | 把 "rendered evidence" 修正为结构化文本诊断；repair 闭环验证 |
 | `step3/` | **A1 主实验**：18-cell 矩阵（3 prompt × 3 模型 × 2 条件）、trials、盲评包、结果表 |
@@ -181,6 +193,14 @@ npm run verify:paths   # 守卫：.mjs runner 中不得出现盘符绝对路径
 ## 5. 复现实验
 
 以下命令都从仓库根目录运行。已有 artifact 会跳过，除非加 `--force`，因此重跑成本低且幂等。
+
+三条 `.env*` 填好后，一条命令即可复现主结果表：
+
+```bash
+npm run repro:main     # 等价于 npm run setup && npm run step3 && npm run step3:collect
+```
+
+分步命令：
 
 ```bash
 # Step 1 — 用冻结 prompt 做冒烟测试
